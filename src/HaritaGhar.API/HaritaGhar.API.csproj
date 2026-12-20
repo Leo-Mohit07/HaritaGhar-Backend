@@ -1,14 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Local development secrets (DB password, JWT key, Razorpay, WhatsApp) are read from
+         'dotnet user-secrets' via this id, so nothing sensitive has to live in appsettings.json. -->
+    <UserSecretsId>73abff28-6dc9-462e-9239-53c121173884</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.17" />
-    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.2.3" />
+    <!-- We rely on the built-in OpenAPI document generator (AddOpenApi/MapOpenApi).
+         Swashbuckle was removed because it duplicated this and was never wired up. -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
   </ItemGroup>
 
   <ItemGroup>
