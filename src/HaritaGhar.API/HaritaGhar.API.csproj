@@ -10,6 +10,11 @@
     <!-- We rely on the built-in OpenAPI document generator (AddOpenApi/MapOpenApi).
          Swashbuckle was removed because it duplicated this and was never wired up. -->
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <!-- Needed only so 'dotnet ef' can use the API as its startup project; never shipped. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
   </ItemGroup>
 
   <ItemGroup>
