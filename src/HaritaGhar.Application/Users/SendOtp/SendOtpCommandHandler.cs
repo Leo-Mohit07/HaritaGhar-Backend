@@ -59,6 +59,6 @@ internal sealed class SendOtpCommandHandler(
             return delivery.Error;
         }
 
-        return new SendOtpResponse(otpRequest.Id, phone.Masked(), channel.ToString(), (int)OtpRequest.Lifetime.TotalSeconds);
+        return new SendOtpResponse(otpRequest.Id, phone.Masked(), delivery.Value.ToString(), (int)OtpRequest.Lifetime.TotalSeconds);
     }
 }

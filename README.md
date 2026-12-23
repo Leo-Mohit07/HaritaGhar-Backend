@@ -160,7 +160,7 @@ Customers and partners sign in with a phone number and a one time code. Admins s
 | `POST /api/v1/auth/logout` | Sign out this device, or every device with `allDevices: true`. |
 | `GET /api/v1/auth/me` | Current account and its devices. |
 
-OTP codes are stored only as an HMAC with `Otp:Pepper`, never in plain text and never in the outbox. In Development, if WhatsApp is not configured, the code is written to the API log so the apps can be built without a Meta account. Outside Development a missing provider fails the request.
+OTP codes are stored only as an HMAC with `Otp:Pepper`, never in plain text and never in the outbox. The requested channel is tried first and the other configured channel second, so a WhatsApp outage falls back to SMS (StartMessaging, settings under `Sms:StartMessaging`) and the other way round. In Development, if neither is configured, the code is written to the API log so the apps can be built without provider accounts. Outside Development a missing provider fails the request.
 
 WhatsApp delivery needs an approved **authentication** template whose name is set in `WhatsApp:OtpTemplateName` (default `haritaghar_otp`), with a copy-code button.
 
@@ -169,10 +169,20 @@ WhatsApp delivery needs an approved **authentication** template whose name is se
 | Area | Endpoints |
 |---|---|
 | Customers | `POST/GET/PUT /api/v1/customers/me`, address add, update, delete and set default under `/api/v1/customers/me/addresses` |
-| Partners | `POST/GET/PUT /api/v1/partners/me`, KYC upload at `POST /api/v1/partners/me/documents` |
+| Partners | `POST/GET/PUT /api/v1/partners/me`, KYC upload at `POST /api/v1/partners/me/documents`, weekly working hours and accepting-work switch at `PUT /api/v1/partners/me/availability` |
 | Partner admin | list, view, review documents, activate, suspend and reinstate under `/api/v1/admin/partners` |
 | Users admin | suspend and reactivate under `/api/v1/admin/users` |
+| Tax rules | GST rules (rate, inclusive or exclusive, HSN or SAC code) under `/api/v1/admin/tax-rules`, with `GET .../{id}/preview?amountInPaise=&interState=` showing the CGST, SGST or IGST split |
+| Roles | list roles and permissions, grant and revoke under `/api/v1/admin/roles` |
 | Locations | public `GET /api/v1/locations/states` and `.../states/{id}/cities`; admin create and enable or disable under `/api/v1/admin/locations` |
+
+## Admin permissions
+
+Admin endpoints check a permission as well as the Admin or SuperAdmin role: `users.read`, `users.suspend`, `partners.read`, `partners.review`, `locations.manage`, `tax.manage` and `roles.manage`. They are seeded at startup. Admin gets everything except `roles.manage`; SuperAdmin gets everything and cannot lose it. A SuperAdmin can change Admin permissions at runtime, and the change applies within five minutes because permissions are cached.
+
+## Caching
+
+Locations, tax rules and role permissions are cached with HybridCache. With `ConnectionStrings:Redis` set, Redis is the shared second level so all API instances agree; without it the cache is in memory only. Every change clears the related entries by tag.
 
 ## Tests
 

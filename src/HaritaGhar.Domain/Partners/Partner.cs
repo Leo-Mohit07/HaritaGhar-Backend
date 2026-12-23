@@ -16,7 +16,12 @@ public sealed class Partner : AggregateRoot
     public static readonly IReadOnlyCollection<DocumentType> RequiredDocuments =
         [DocumentType.Aadhaar, DocumentType.Pan, DocumentType.BankAccount, DocumentType.Selfie];
 
+    // Two blocks a day (morning and evening) across a week is plenty; the cap stops a buggy client from
+    // writing thousands of entries into the JSON column.
+    public const int MaxWorkingHourBlocks = 21;
+
     private readonly List<PartnerDocument> _documents = [];
+    private List<WorkingHours> _workingHours = [];
 
     private Partner(Guid id, Guid userId, PhoneNumber phoneNumber, string fullName, PartnerCapabilities capabilities, DateTime nowUtc)
         : base(id)
@@ -63,7 +68,12 @@ public sealed class Partner : AggregateRoot
 
     public DateTime UpdatedAtUtc { get; private set; }
 
+    // Whether the partner is taking new bookings right now, for example switched off during holidays.
+    public bool IsAcceptingWork { get; private set; }
+
     public IReadOnlyCollection<PartnerDocument> Documents => _documents.AsReadOnly();
+
+    public IReadOnlyList<WorkingHours> WorkingHours => _workingHours.AsReadOnly();
 
     // A document type counts as done when its most recent submission is approved, so a later rejected
     // re-upload correctly pulls the partner back out of "verified".
@@ -193,8 +203,57 @@ public sealed class Partner : AggregateRoot
         return Result.Success();
     }
 
+    // Replaces the whole weekly timetable in one go, which is how the app edits it, and keeps it sorted
+    // so responses are stable.
+    public Result SetWorkingHours(IReadOnlyCollection<WorkingHours> workingHours, DateTime nowUtc)
+    {
+        if (Status == PartnerStatus.Suspended)
+        {
+            return PartnerErrors.Suspended;
+        }
+
+        if (workingHours.Count > MaxWorkingHourBlocks)
+        {
+            return PartnerErrors.TooManyWorkingHours;
+        }
+
+        List<WorkingHours> ordered = [.. workingHours.OrderBy(block => block.Day).ThenBy(block => block.Start)];
+        for (var i = 1; i < ordered.Count; i++)
+        {
+            if (ordered[i].Overlaps(ordered[i - 1]))
+            {
+                return PartnerErrors.OverlappingWorkingHours;
+            }
+        }
+
+        _workingHours = ordered;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
+    // Unverified partners cannot advertise themselves as available, otherwise customers could book
+    // someone whose KYC has not been checked.
+    public Result SetAcceptingWork(bool isAcceptingWork, DateTime nowUtc)
+    {
+        if (isAcceptingWork && Status != PartnerStatus.Active)
+        {
+            return PartnerErrors.NotActiveForWork;
+        }
+
+        if (IsAcceptingWork == isAcceptingWork)
+        {
+            return Result.Success();
+        }
+
+        IsAcceptingWork = isAcceptingWork;
+        UpdatedAtUtc = nowUtc;
+        RaiseDomainEvent(new PartnerAvailabilityChangedDomainEvent(Id, isAcceptingWork));
+        return Result.Success();
+    }
+
     public void Suspend(string reason, DateTime nowUtc)
     {
+        IsAcceptingWork = false;
         Status = PartnerStatus.Suspended;
         UpdatedAtUtc = nowUtc;
         RaiseDomainEvent(new PartnerSuspendedDomainEvent(Id, reason));

@@ -7,34 +7,64 @@ using Microsoft.Extensions.Options;
 
 namespace HaritaGhar.Infrastructure.Notifications;
 
-// Picks the delivery channel. In Development, when WhatsApp is not configured, the code is written to
-// the log so the mobile and admin apps can be built without a Meta account. That fallback is
-// deliberately impossible outside Development, where a missing provider fails the request instead.
+// Tries the requested channel first and the other configured channel second, so a WhatsApp outage does
+// not stop people from signing in. In Development, with no provider configured, the code is written to
+// the log so the apps can be built without real accounts. That fallback is impossible outside Development.
 internal sealed class OtpSender(
     WhatsAppOtpSender whatsAppSender,
+    StartMessagingSmsSender smsSender,
     IOptions<WhatsAppOptions> whatsAppOptions,
+    IOptions<StartMessagingOptions> smsOptions,
     IHostEnvironment environment,
     ILogger<OtpSender> logger)
     : IOtpSender
 {
-    private static readonly Error ChannelNotConfigured =
-        Error.Failure("Auth.OtpChannelUnavailable", "This OTP delivery method is not available right now.");
+    private static readonly Error NoChannelConfigured =
+        Error.Failure("Auth.OtpChannelUnavailable", "OTP delivery is not available right now.");
 
-    public Task<Result> SendAsync(PhoneNumber phoneNumber, string code, OtpChannel channel, CancellationToken cancellationToken = default)
+    public async Task<Result<OtpChannel>> SendAsync(PhoneNumber phoneNumber, string code, OtpChannel channel, CancellationToken cancellationToken = default)
     {
-        if (channel == OtpChannel.WhatsApp && whatsAppOptions.Value.IsConfigured)
+        OtpChannel[] order = channel == OtpChannel.Sms ? [OtpChannel.Sms, OtpChannel.WhatsApp] : [OtpChannel.WhatsApp, OtpChannel.Sms];
+        var attempted = false;
+
+        foreach (var candidate in order)
         {
-            return whatsAppSender.SendAsync(phoneNumber, code, cancellationToken);
+            if (!IsConfigured(candidate))
+            {
+                continue;
+            }
+
+            attempted = true;
+            var result = candidate == OtpChannel.WhatsApp
+                ? await whatsAppSender.SendAsync(phoneNumber, code, cancellationToken)
+                : await smsSender.SendAsync(phoneNumber, code, cancellationToken);
+
+            if (result.IsSuccess)
+            {
+                if (candidate != channel)
+                {
+                    logger.LogWarning("OTP for {Phone} fell back from {Requested} to {Used}", phoneNumber.Masked(), channel, candidate);
+                }
+
+                return candidate;
+            }
         }
 
-        if (environment.IsDevelopment())
+        if (!attempted && environment.IsDevelopment())
         {
             logger.LogWarning("Development OTP for {Phone} via {Channel}: {Code}", phoneNumber.Masked(), channel, code);
-            return Task.FromResult(Result.Success());
+            return channel;
         }
 
-        // SMS is modelled but has no provider yet; ZigoNow's StartMessaging client can be ported here.
-        logger.LogError("No OTP provider is configured for channel {Channel}", channel);
-        return Task.FromResult(Result.Failure(ChannelNotConfigured));
+        if (!attempted)
+        {
+            logger.LogError("No OTP provider is configured; set WhatsApp or Sms:StartMessaging settings");
+            return NoChannelConfigured;
+        }
+
+        return UserErrors.OtpDeliveryFailed;
     }
+
+    private bool IsConfigured(OtpChannel channel) =>
+        channel == OtpChannel.WhatsApp ? whatsAppOptions.Value.IsConfigured : smsOptions.Value.IsConfigured;
 }

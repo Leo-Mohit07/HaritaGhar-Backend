@@ -1,3 +1,4 @@
+using HaritaGhar.Domain.Authorization;
 using HaritaGhar.API.Infrastructure;
 using HaritaGhar.Application.Users.Suspension;
 using HaritaGhar.Contracts.Auth;
@@ -9,6 +10,7 @@ namespace HaritaGhar.API.Controllers;
 
 [Route("api/v1/admin/users")]
 [Authorize(Policy = AuthorizationPolicies.Admin)]
+[HasPermission(Permissions.UsersSuspend)]
 public sealed class AdminUsersController(ISender sender) : ApiControllerBase(sender)
 {
     [HttpPost("{userId:guid}/suspend")]

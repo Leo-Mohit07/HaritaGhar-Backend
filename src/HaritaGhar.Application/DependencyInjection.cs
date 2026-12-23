@@ -1,5 +1,6 @@
 using FluentValidation;
 using HaritaGhar.Application.Abstractions.Behaviors;
+using HaritaGhar.Application.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HaritaGhar.Application;
@@ -24,6 +25,8 @@ public static class DependencyInjection
         // Handlers ask for TimeProvider instead of reading DateTime.UtcNow, so tests can freeze time when
         // checking OTP expiry and refresh token lifetimes.
         services.AddSingleton(TimeProvider.System);
+
+        services.AddScoped<IPermissionProvider, PermissionProvider>();
 
         return services;
     }

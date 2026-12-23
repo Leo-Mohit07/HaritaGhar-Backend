@@ -21,3 +21,8 @@ public sealed record SubmitPartnerDocumentRequest(string DocumentType, string Fi
 public sealed record ReviewPartnerDocumentRequest(bool Approve, string? RejectionReason);
 
 public sealed record SuspendPartnerRequest(string Reason);
+
+// Day is an English day name ("Monday"); Start and End are 24 hour "HH:mm" in India time.
+public sealed record WorkingHoursRequest(string Day, string Start, string End);
+
+public sealed record SetPartnerAvailabilityRequest(bool AcceptingWork, IReadOnlyList<WorkingHoursRequest>? WorkingHours);

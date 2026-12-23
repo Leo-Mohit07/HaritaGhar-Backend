@@ -1,3 +1,4 @@
+using HaritaGhar.Domain.Authorization;
 using HaritaGhar.API.Infrastructure;
 using HaritaGhar.Application.Locations;
 using HaritaGhar.Contracts.Locations;
@@ -25,6 +26,7 @@ public sealed class LocationsController(ISender sender) : ApiControllerBase(send
 
 [Route("api/v1/admin/locations")]
 [Authorize(Policy = AuthorizationPolicies.Admin)]
+[HasPermission(Permissions.LocationsManage)]
 public sealed class AdminLocationsController(ISender sender) : ApiControllerBase(sender)
 {
     [HttpGet("states")]

@@ -4,9 +4,11 @@ using HaritaGhar.Application.Abstractions.Notifications;
 using HaritaGhar.Application.Abstractions.Persistence;
 using HaritaGhar.Application.Locations;
 using HaritaGhar.Application.Partners;
+using HaritaGhar.Domain.Authorization;
 using HaritaGhar.Domain.Customers;
 using HaritaGhar.Domain.Locations;
 using HaritaGhar.Domain.Partners;
+using HaritaGhar.Domain.Taxes;
 using HaritaGhar.Domain.Users;
 using HaritaGhar.Infrastructure.Authentication;
 using HaritaGhar.Infrastructure.Notifications;
@@ -16,6 +18,7 @@ using HaritaGhar.Infrastructure.Persistence.Queries;
 using HaritaGhar.Infrastructure.Persistence.Repositories;
 using HaritaGhar.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -31,6 +34,7 @@ public static class DependencyInjection
         services.AddPersistence(configuration);
         services.AddAuthenticationServices(configuration);
         services.AddNotifications(configuration);
+        services.AddCaching(configuration);
 
         return services;
     }
@@ -50,6 +54,8 @@ public static class DependencyInjection
             await dbContext.Database.MigrateAsync(cancellationToken);
         }
 
+        // Roles and permissions first, so the very first admin can use the admin endpoints straight away.
+        await scope.ServiceProvider.GetRequiredService<RbacSeeder>().SeedAsync(cancellationToken);
         await scope.ServiceProvider.GetRequiredService<InitialAdminSeeder>().SeedAsync(cancellationToken);
     }
 
@@ -88,11 +94,14 @@ public static class DependencyInjection
         services.AddScoped<ICustomerRepository, CustomerRepository>();
         services.AddScoped<IPartnerRepository, PartnerRepository>();
         services.AddScoped<ILocationRepository, LocationRepository>();
+        services.AddScoped<IRoleRepository, RoleRepository>();
+        services.AddScoped<ITaxRuleRepository, TaxRuleRepository>();
         services.AddScoped<IPartnerQueries, PartnerQueries>();
         services.AddScoped<ILocationQueries, LocationQueries>();
 
         services.Configure<InitialAdminOptions>(configuration.GetSection(InitialAdminOptions.SectionName));
         services.AddScoped<InitialAdminSeeder>();
+        services.AddScoped<RbacSeeder>();
 
         // Lets load balancers and the gateway take an instance out of rotation when it cannot reach the database.
         services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("postgres", tags: ["ready"]);
@@ -118,7 +127,38 @@ public static class DependencyInjection
 
         // A user is staring at the OTP screen, so we give up quickly rather than hang the request.
         services.AddHttpClient<WhatsAppOtpSender>(client => client.Timeout = TimeSpan.FromSeconds(10));
+
+        services.Configure<StartMessagingOptions>(configuration.GetSection(StartMessagingOptions.SectionName));
+        services.AddHttpClient<StartMessagingSmsSender>(client => client.Timeout = TimeSpan.FromSeconds(10));
+
         services.AddScoped<IOtpSender, OtpSender>();
+
+        return services;
+    }
+
+    // HybridCache keeps a fast in-process copy and, when Redis is configured, a shared copy so every API
+    // instance sees the same entries and tag invalidations. It replaces ZigoNow's hand-written Redis cache
+    // and distributed lock: stampede protection is built in, and without Redis it still works in memory.
+    private static IServiceCollection AddCaching(this IServiceCollection services, IConfiguration configuration)
+    {
+        var redisConnection = configuration.GetConnectionString("Redis");
+        if (!string.IsNullOrWhiteSpace(redisConnection))
+        {
+            services.AddStackExchangeRedisCache(options =>
+            {
+                options.Configuration = redisConnection;
+                options.InstanceName = "haritaghar:";
+            });
+        }
+
+        services.AddHybridCache(options =>
+        {
+            options.DefaultEntryOptions = new HybridCacheEntryOptions
+            {
+                Expiration = TimeSpan.FromMinutes(30),
+                LocalCacheExpiration = TimeSpan.FromMinutes(5)
+            };
+        });
 
         return services;
     }

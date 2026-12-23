@@ -45,6 +45,23 @@ public sealed class PartnersController(ISender sender) : ApiControllerBase(sende
         Created(await Sender.Send(new SubmitPartnerDocumentCommand(ParseEnum<DocumentType>(request.DocumentType), request.FileUrl), cancellationToken),
             "/api/v1/partners/me");
 
+    [HttpPut("availability")]
+    [ProducesResponseType<PartnerProfileResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SetAvailability(SetPartnerAvailabilityRequest request, CancellationToken cancellationToken) =>
+        FromResult(await Sender.Send(
+            new SetPartnerAvailabilityCommand(request.AcceptingWork, [.. (request.WorkingHours ?? []).Select(ToWorkingHours)]),
+            cancellationToken));
+
+    // Bad input is mapped to values the validator rejects (an undefined day, or an end before the start)
+    // instead of throwing, so the partner app gets the usual 400 with field errors.
+    private static WorkingHoursInput ToWorkingHours(WorkingHoursRequest block)
+    {
+        var day = Enum.TryParse<DayOfWeek>(block.Day, ignoreCase: true, out var parsedDay) && Enum.IsDefined(parsedDay) ? parsedDay : (DayOfWeek)(-1);
+        var start = TimeOnly.TryParseExact(block.Start, "HH:mm", out var parsedStart) ? parsedStart : TimeOnly.MaxValue;
+        var end = TimeOnly.TryParseExact(block.End, "HH:mm", out var parsedEnd) ? parsedEnd : TimeOnly.MinValue;
+        return new WorkingHoursInput(day, start, end);
+    }
+
     // Any unknown name collapses the whole value to None, which validation rejects, rather than
     // silently dropping the bad entry and saving a partner with fewer capabilities than they chose.
     internal static PartnerCapabilities ToCapabilities(IReadOnlyList<string>? names)

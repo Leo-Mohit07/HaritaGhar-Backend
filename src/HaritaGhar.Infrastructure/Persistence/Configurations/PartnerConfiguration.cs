@@ -26,6 +26,15 @@ internal sealed class PartnerConfiguration : IEntityTypeConfiguration<Partner>
         builder.ComplexProperty(partner => partner.BaseLocation, location => location.MapCoordinate("base"));
         builder.Property<uint>("xmin").IsRowVersion();
 
+        // The weekly timetable is always read and replaced as a whole, so a jsonb column is simpler and
+        // faster than a child table.
+        builder.Ignore(partner => partner.WorkingHours);
+        builder.ComplexCollection<List<WorkingHours>, WorkingHours>("_workingHours", "WorkingHours", hours =>
+        {
+            hours.ToJson("working_hours");
+            hours.Property(block => block.Day).HasConversion<string>();
+        });
+
         builder.HasIndex(partner => partner.UserId).IsUnique();
         builder.HasIndex(partner => partner.Status);
 

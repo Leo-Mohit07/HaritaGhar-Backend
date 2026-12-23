@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using HaritaGhar.Application.Abstractions.Authentication;
@@ -90,6 +91,8 @@ internal static class ApiServiceCollectionExtensions
                     ClockSkew = TimeSpan.FromSeconds(30)
                 };
             });
+
+        services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
         services.AddAuthorizationBuilder()
             .AddPolicy(AuthorizationPolicies.Admin, policy => policy.RequireRole(nameof(UserRole.Admin), nameof(UserRole.SuperAdmin)))

@@ -19,5 +19,17 @@ public static class PartnerErrors
     public static readonly Error KycIncomplete =
         Error.Conflict("Partner.KycIncomplete", "All required KYC documents must be approved before the partner can be activated.");
 
+    public static readonly Error InvalidWorkingHours =
+        Error.Validation("Partner.InvalidWorkingHours", "Each block of working hours must end after it starts.");
+
+    public static readonly Error OverlappingWorkingHours =
+        Error.Validation("Partner.OverlappingWorkingHours", "Working hours on the same day must not overlap.");
+
+    public static readonly Error TooManyWorkingHours =
+        Error.Validation("Partner.TooManyWorkingHours", $"At most {Partner.MaxWorkingHourBlocks} blocks of working hours are allowed.");
+
+    public static readonly Error NotActiveForWork =
+        Error.Conflict("Partner.NotActiveForWork", "Only verified, active partners can start accepting work.");
+
     public static readonly Error NotSuspended = Error.Conflict("Partner.NotSuspended", "Partner is not suspended.");
 }

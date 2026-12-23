@@ -8,4 +8,5 @@ internal static class Schemas
     public const string Customers = "customers";
     public const string Partners = "partners";
     public const string Locations = "locations";
+    public const string Taxes = "taxes";
 }

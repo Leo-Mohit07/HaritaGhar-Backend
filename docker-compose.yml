@@ -1,4 +1,4 @@
-# Local stack: PostgreSQL plus the API. Copy .env.example to .env and fill in the secrets first.
+# Local stack: PostgreSQL, Redis and the API. Copy .env.example to .env and fill in the secrets first.
 #   docker compose up --build
 # The API is then on http://localhost:8080 (health check at /health).
 services:
@@ -19,6 +19,17 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   api:
     build:
       context: .
@@ -28,10 +39,13 @@ services:
     environment:
       # Inside the compose network the database host is the service name, not localhost.
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB:-haritaghar};Username=${POSTGRES_USER:-haritaghar};Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__Redis: redis:6379
     ports:
       - "8080:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
 volumes:

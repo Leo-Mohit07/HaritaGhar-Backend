@@ -21,6 +21,8 @@ public sealed record PartnerDocumentResponse(
         document.ReviewedAtUtc);
 }
 
+public sealed record WorkingHoursResponse(string Day, string Start, string End);
+
 public sealed record PartnerProfileResponse(
     Guid Id,
     Guid UserId,
@@ -36,6 +38,8 @@ public sealed record PartnerProfileResponse(
     decimal? ServiceRadiusKm,
     Guid? CityId,
     string Status,
+    bool IsAcceptingWork,
+    IReadOnlyList<WorkingHoursResponse> WorkingHours,
     bool IsKycComplete,
     IReadOnlyList<string> MissingDocuments,
     IReadOnlyList<PartnerDocumentResponse> Documents,
@@ -58,6 +62,8 @@ public sealed record PartnerProfileResponse(
         partner.ServiceRadiusKm,
         partner.CityId,
         partner.Status.ToString(),
+        partner.IsAcceptingWork,
+        [.. partner.WorkingHours.Select(block => new WorkingHoursResponse(block.Day.ToString(), block.Start.ToString("HH:mm"), block.End.ToString("HH:mm")))],
         partner.IsKycComplete,
         // Lets the app show a checklist of what is still needed instead of making the partner guess.
         [.. Partner.RequiredDocuments

@@ -1,8 +1,10 @@
 using FluentValidation;
+using HaritaGhar.Application.Abstractions.Caching;
 using HaritaGhar.Application.Abstractions.Messaging;
 using HaritaGhar.Application.Abstractions.Persistence;
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Locations;
+using Microsoft.Extensions.Caching.Hybrid;
 
 namespace HaritaGhar.Application.Locations;
 
@@ -54,7 +56,7 @@ internal sealed class CreateCityCommandValidator : AbstractValidator<CreateCityC
     }
 }
 
-internal sealed class LocationHandlers(ILocationRepository locationRepository, ILocationQueries locationQueries, IUnitOfWork unitOfWork)
+internal sealed class LocationHandlers(ILocationRepository locationRepository, ILocationQueries locationQueries, IUnitOfWork unitOfWork, HybridCache cache)
     : IQueryHandler<ListStatesQuery, IReadOnlyList<StateResponse>>,
       IQueryHandler<ListCitiesQuery, IReadOnlyList<CityResponse>>,
       ICommandHandler<CreateStateCommand, StateResponse>,
@@ -62,11 +64,21 @@ internal sealed class LocationHandlers(ILocationRepository locationRepository, I
       ICommandHandler<SetStateActiveCommand>,
       ICommandHandler<SetCityActiveCommand>
 {
+    // State and city lists are read on almost every screen and change a few times a year, so they are
+    // cached and the whole group is dropped whenever an admin edits any of them.
     public async Task<Result<IReadOnlyList<StateResponse>>> Handle(ListStatesQuery query, CancellationToken cancellationToken) =>
-        Result.Success(await locationQueries.ListStatesAsync(query.IncludeInactive, cancellationToken));
+        Result.Success(await cache.GetOrCreateAsync(
+            $"locations:states:{query.IncludeInactive}",
+            async token => (IReadOnlyList<StateResponse>)[.. await locationQueries.ListStatesAsync(query.IncludeInactive, token)],
+            tags: [CacheTags.Locations],
+            cancellationToken: cancellationToken));
 
     public async Task<Result<IReadOnlyList<CityResponse>>> Handle(ListCitiesQuery query, CancellationToken cancellationToken) =>
-        Result.Success(await locationQueries.ListCitiesAsync(query.StateId, query.IncludeInactive, cancellationToken));
+        Result.Success(await cache.GetOrCreateAsync(
+            $"locations:cities:{query.StateId}:{query.IncludeInactive}",
+            async token => (IReadOnlyList<CityResponse>)[.. await locationQueries.ListCitiesAsync(query.StateId, query.IncludeInactive, token)],
+            tags: [CacheTags.Locations],
+            cancellationToken: cancellationToken));
 
     public async Task<Result<StateResponse>> Handle(CreateStateCommand command, CancellationToken cancellationToken)
     {
@@ -78,6 +90,7 @@ internal sealed class LocationHandlers(ILocationRepository locationRepository, I
         var state = State.Create(command.Name, command.Code);
         locationRepository.Add(state);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cache.RemoveByTagAsync(CacheTags.Locations, cancellationToken);
 
         return new StateResponse(state.Id, state.Name, state.Code, state.IsActive);
     }
@@ -101,6 +114,7 @@ internal sealed class LocationHandlers(ILocationRepository locationRepository, I
         var city = City.Create(command.StateId, command.Name, centre);
         locationRepository.Add(city);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cache.RemoveByTagAsync(CacheTags.Locations, cancellationToken);
 
         return new CityResponse(city.Id, city.StateId, city.Name, centre?.Latitude, centre?.Longitude, city.IsActive);
     }
@@ -115,6 +129,7 @@ internal sealed class LocationHandlers(ILocationRepository locationRepository, I
 
         state.SetActive(command.IsActive);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cache.RemoveByTagAsync(CacheTags.Locations, cancellationToken);
         return Result.Success();
     }
 
@@ -128,6 +143,7 @@ internal sealed class LocationHandlers(ILocationRepository locationRepository, I
 
         city.SetActive(command.IsActive);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cache.RemoveByTagAsync(CacheTags.Locations, cancellationToken);
         return Result.Success();
     }
 }
