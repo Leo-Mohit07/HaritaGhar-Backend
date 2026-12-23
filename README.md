@@ -102,3 +102,24 @@ JwtSettings__Secret="..."
 
 - .NET SDK 10.0.100 or later (pinned in `global.json`)
 - The target framework is set once in `Directory.Build.props`, and every NuGet version is set once in `Directory.Packages.props` (Central Package Management). Add new packages there and reference them in a csproj without a `Version` attribute.
+
+## Database
+
+PostgreSQL is accessed through EF Core (Npgsql) in `HaritaGhar.Infrastructure`. Tables and columns use snake_case, and migrations live in `src/HaritaGhar.Infrastructure/Persistence/Migrations`. The API refuses to start if `ConnectionStrings:DefaultConnection` is missing, so set it with user secrets or an environment variable first (see above).
+
+Restore the local EF tool once, then apply migrations:
+
+```bash
+dotnet tool restore
+dotnet ef database update --project src/HaritaGhar.Infrastructure --startup-project src/HaritaGhar.API
+```
+
+Add a migration after changing the model:
+
+```bash
+dotnet ef migrations add <Name> --project src/HaritaGhar.Infrastructure --startup-project src/HaritaGhar.API --output-dir Persistence/Migrations
+```
+
+`GET /health` reports `Unhealthy` (503) when the database is unreachable.
+
+Domain events raised by entities are written to the `outbox_messages` table in the same transaction as the change that produced them. Publishing those rows to the message bus will be added with MassTransit.
