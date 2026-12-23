@@ -82,6 +82,9 @@ Run these once from the repository root. Values are stored outside the repo in y
 cd src/HaritaGhar.API
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=haritaghar;Username=haritaghar;Password=<your-local-password>"
 dotnet user-secrets set "JwtSettings:Secret" "<random string, at least 32 characters>"
+dotnet user-secrets set "Otp:Pepper" "<random string, at least 32 characters>"
+dotnet user-secrets set "InitialAdmin:Email" "<your admin email>"
+dotnet user-secrets set "InitialAdmin:Password" "<at least 12 characters>"
 dotnet user-secrets set "Razorpay:KeyId" "<test key id>"
 dotnet user-secrets set "Razorpay:KeySecret" "<test key secret>"
 dotnet user-secrets set "WhatsApp:ApiToken" "<token>"
@@ -123,3 +126,68 @@ dotnet ef migrations add <Name> --project src/HaritaGhar.Infrastructure --startu
 `GET /health` reports `Unhealthy` (503) when the database is unreachable.
 
 Domain events raised by entities are written to the `outbox_messages` table in the same transaction as the change that produced them. Publishing those rows to the message bus will be added with MassTransit.
+
+## Running with Docker Compose
+
+```bash
+cp .env.example .env   # then fill in POSTGRES_PASSWORD, JwtSettings__Secret, Otp__Pepper and InitialAdmin__*
+docker compose up --build
+```
+
+The API listens on `http://localhost:8080`. With `Database__ApplyMigrationsOnStartup=true` it migrates the database on start and creates the first SuperAdmin from `InitialAdmin__*` if no admin exists yet.
+
+## Architecture
+
+A modular monolith in four layers. Each module (Users, Customers, Partners, Locations, and later the marketplace, rentals and contracts) has its own folder in every layer and its own PostgreSQL schema.
+
+- **Domain**: aggregates, value objects (`PhoneNumber`, `Email`, `Money` in paise, `GeoCoordinate` with six decimal places), domain events and `Result`/`Error`. Business rules live on the aggregates and take the current time as a parameter so they are deterministic in tests.
+- **Application**: one MediatR command or query per use case, a FluentValidation validator for each, and handlers that return `Result`. A pipeline validates every request and logs its outcome and duration.
+- **Infrastructure**: EF Core mappings, repositories, read-side queries, JWT, BCrypt, the WhatsApp OTP sender and the outbox interceptor.
+- **API**: thin controllers that map `Contracts` request bodies to commands and `Result` errors to problem+json responses. Routes are versioned under `/api/v1` so they can be mapped one to one in the Ocelot gateway later.
+
+The building blocks, the auth flow and the customer and partner models were ported from the ZigoNow codebase and adapted: one database instead of one per service, the transactional outbox instead of publishing after commit, and HaritaGhar-specific partner capabilities instead of vehicles and dispatch clusters.
+
+## Authentication
+
+Customers and partners sign in with a phone number and a one time code. Admins sign in with email and password.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/v1/auth/otp/send` | Send a 6 digit code by WhatsApp (default) or SMS. Limited to 3 codes per number per 10 minutes and 10 requests per IP per minute. |
+| `POST /api/v1/auth/otp/verify` | Verify the code. Creates the account on first sign in with the requested role (Customer or Partner) and returns an access token (15 minutes) and a refresh token. |
+| `POST /api/v1/auth/refresh` | Rotate the refresh token. Reusing an old refresh token signs the user out everywhere. |
+| `POST /api/v1/auth/admin/login` | Admin email and password sign in. |
+| `POST /api/v1/auth/logout` | Sign out this device, or every device with `allDevices: true`. |
+| `GET /api/v1/auth/me` | Current account and its devices. |
+
+OTP codes are stored only as an HMAC with `Otp:Pepper`, never in plain text and never in the outbox. The requested channel is tried first and the other configured channel second, so a WhatsApp outage falls back to SMS (StartMessaging, settings under `Sms:StartMessaging`) and the other way round. In Development, if neither is configured, the code is written to the API log so the apps can be built without provider accounts. Outside Development a missing provider fails the request.
+
+WhatsApp delivery needs an approved **authentication** template whose name is set in `WhatsApp:OtpTemplateName` (default `haritaghar_otp`), with a copy-code button.
+
+## Modules in this release
+
+| Area | Endpoints |
+|---|---|
+| Customers | `POST/GET/PUT /api/v1/customers/me`, address add, update, delete and set default under `/api/v1/customers/me/addresses` |
+| Partners | `POST/GET/PUT /api/v1/partners/me`, KYC upload at `POST /api/v1/partners/me/documents`, weekly working hours and accepting-work switch at `PUT /api/v1/partners/me/availability` |
+| Partner admin | list, view, review documents, activate, suspend and reinstate under `/api/v1/admin/partners` |
+| Users admin | suspend and reactivate under `/api/v1/admin/users` |
+| Tax rules | GST rules (rate, inclusive or exclusive, HSN or SAC code) under `/api/v1/admin/tax-rules`, with `GET .../{id}/preview?amountInPaise=&interState=` showing the CGST, SGST or IGST split |
+| Roles | list roles and permissions, grant and revoke under `/api/v1/admin/roles` |
+| Locations | public `GET /api/v1/locations/states` and `.../states/{id}/cities`; admin create and enable or disable under `/api/v1/admin/locations` |
+
+## Admin permissions
+
+Admin endpoints check a permission as well as the Admin or SuperAdmin role: `users.read`, `users.suspend`, `partners.read`, `partners.review`, `locations.manage`, `tax.manage` and `roles.manage`. They are seeded at startup. Admin gets everything except `roles.manage`; SuperAdmin gets everything and cannot lose it. A SuperAdmin can change Admin permissions at runtime, and the change applies within five minutes because permissions are cached.
+
+## Caching
+
+Locations, tax rules and role permissions are cached with HybridCache. With `ConnectionStrings:Redis` set, Redis is the shared second level so all API instances agree; without it the cache is in memory only. Every change clears the related entries by tag.
+
+## Tests
+
+```bash
+dotnet test
+```
+
+Tests run on Microsoft.Testing.Platform (configured in `global.json`).

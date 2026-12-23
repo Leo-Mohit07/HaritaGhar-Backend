@@ -17,6 +17,10 @@ public sealed class DatabaseOptions
 
     // Only ever enable in local development; it writes parameter values, which can include PII, to logs.
     public bool EnableSensitiveDataLogging { get; set; }
+
+    // Convenient for local runs and Docker Compose. Production should apply migrations as a separate,
+    // reviewed deployment step (for example an idempotent script) so several instances never race.
+    public bool ApplyMigrationsOnStartup { get; set; }
 }
 
 // We fail at startup on a bad configuration instead of on the first request, which makes a broken

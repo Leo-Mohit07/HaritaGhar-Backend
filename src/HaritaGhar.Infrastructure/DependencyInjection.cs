@@ -1,10 +1,28 @@
 using FluentValidation;
+using HaritaGhar.Application.Abstractions.Authentication;
+using HaritaGhar.Application.Abstractions.Notifications;
 using HaritaGhar.Application.Abstractions.Persistence;
+using HaritaGhar.Application.Locations;
+using HaritaGhar.Application.Partners;
+using HaritaGhar.Domain.Authorization;
+using HaritaGhar.Domain.Customers;
+using HaritaGhar.Domain.Locations;
+using HaritaGhar.Domain.Partners;
+using HaritaGhar.Domain.Taxes;
+using HaritaGhar.Domain.Users;
+using HaritaGhar.Infrastructure.Authentication;
+using HaritaGhar.Infrastructure.Notifications;
 using HaritaGhar.Infrastructure.Persistence;
 using HaritaGhar.Infrastructure.Persistence.Interceptors;
+using HaritaGhar.Infrastructure.Persistence.Queries;
+using HaritaGhar.Infrastructure.Persistence.Repositories;
+using HaritaGhar.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace HaritaGhar.Infrastructure;
@@ -14,20 +32,38 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddPersistence(configuration);
+        services.AddAuthenticationServices(configuration);
+        services.AddNotifications(configuration);
+        services.AddCaching(configuration);
 
         return services;
     }
 
+    // Applies pending migrations (when enabled) and creates the first admin. Called once from Program
+    // before the app starts listening, so the first request never races a half-migrated schema.
+    public static async Task InitialiseDatabaseAsync(this IServiceProvider serviceProvider, CancellationToken cancellationToken = default)
+    {
+        await using var scope = serviceProvider.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var databaseOptions = scope.ServiceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value;
+
+        if (databaseOptions.ApplyMigrationsOnStartup)
+        {
+            scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DependencyInjection))
+                .LogInformation("Applying pending database migrations");
+            await dbContext.Database.MigrateAsync(cancellationToken);
+        }
+
+        // Roles and permissions first, so the very first admin can use the admin endpoints straight away.
+        await scope.ServiceProvider.GetRequiredService<RbacSeeder>().SeedAsync(cancellationToken);
+        await scope.ServiceProvider.GetRequiredService<InitialAdminSeeder>().SeedAsync(cancellationToken);
+    }
+
     private static IServiceCollection AddPersistence(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton<IValidator<DatabaseOptions>, DatabaseOptionsValidator>();
-        services.AddSingleton<IValidateOptions<DatabaseOptions>, FluentValidateOptions<DatabaseOptions>>();
-
-        services.AddOptions<DatabaseOptions>()
-            .Bind(configuration.GetSection(DatabaseOptions.SectionName))
+        services.AddValidatedOptions<DatabaseOptions, DatabaseOptionsValidator>(configuration.GetSection(DatabaseOptions.SectionName))
             .Configure(options =>
-                options.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? string.Empty)
-            .ValidateOnStart();
+                options.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? string.Empty);
 
         // The interceptor is stateless, so one instance can safely be shared by every DbContext.
         services.AddSingleton<ConvertDomainEventsToOutboxMessagesInterceptor>();
@@ -53,9 +89,89 @@ public static class DependencyInjection
 
         services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<ApplicationDbContext>());
 
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IOtpRequestRepository, OtpRequestRepository>();
+        services.AddScoped<ICustomerRepository, CustomerRepository>();
+        services.AddScoped<IPartnerRepository, PartnerRepository>();
+        services.AddScoped<ILocationRepository, LocationRepository>();
+        services.AddScoped<IRoleRepository, RoleRepository>();
+        services.AddScoped<ITaxRuleRepository, TaxRuleRepository>();
+        services.AddScoped<IPartnerQueries, PartnerQueries>();
+        services.AddScoped<ILocationQueries, LocationQueries>();
+
+        services.Configure<InitialAdminOptions>(configuration.GetSection(InitialAdminOptions.SectionName));
+        services.AddScoped<InitialAdminSeeder>();
+        services.AddScoped<RbacSeeder>();
+
         // Lets load balancers and the gateway take an instance out of rotation when it cannot reach the database.
         services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("postgres", tags: ["ready"]);
 
         return services;
+    }
+
+    private static IServiceCollection AddAuthenticationServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddValidatedOptions<JwtOptions, JwtOptionsValidator>(configuration.GetSection(JwtOptions.SectionName));
+        services.AddValidatedOptions<OtpOptions, OtpOptionsValidator>(configuration.GetSection(OtpOptions.SectionName));
+
+        services.AddSingleton<ITokenService, JwtTokenService>();
+        services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
+        services.AddSingleton<IOtpGenerator, OtpGenerator>();
+
+        return services;
+    }
+
+    private static IServiceCollection AddNotifications(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<WhatsAppOptions>(configuration.GetSection(WhatsAppOptions.SectionName));
+
+        // A user is staring at the OTP screen, so we give up quickly rather than hang the request.
+        services.AddHttpClient<WhatsAppOtpSender>(client => client.Timeout = TimeSpan.FromSeconds(10));
+
+        services.Configure<StartMessagingOptions>(configuration.GetSection(StartMessagingOptions.SectionName));
+        services.AddHttpClient<StartMessagingSmsSender>(client => client.Timeout = TimeSpan.FromSeconds(10));
+
+        services.AddScoped<IOtpSender, OtpSender>();
+
+        return services;
+    }
+
+    // HybridCache keeps a fast in-process copy and, when Redis is configured, a shared copy so every API
+    // instance sees the same entries and tag invalidations. It replaces ZigoNow's hand-written Redis cache
+    // and distributed lock: stampede protection is built in, and without Redis it still works in memory.
+    private static IServiceCollection AddCaching(this IServiceCollection services, IConfiguration configuration)
+    {
+        var redisConnection = configuration.GetConnectionString("Redis");
+        if (!string.IsNullOrWhiteSpace(redisConnection))
+        {
+            services.AddStackExchangeRedisCache(options =>
+            {
+                options.Configuration = redisConnection;
+                options.InstanceName = "haritaghar:";
+            });
+        }
+
+        services.AddHybridCache(options =>
+        {
+            options.DefaultEntryOptions = new HybridCacheEntryOptions
+            {
+                Expiration = TimeSpan.FromMinutes(30),
+                LocalCacheExpiration = TimeSpan.FromMinutes(5)
+            };
+        });
+
+        return services;
+    }
+
+    // Every options class is validated with FluentValidation at startup, so a missing secret stops the
+    // deployment immediately instead of failing on the first sign-in.
+    private static OptionsBuilder<TOptions> AddValidatedOptions<TOptions, TValidator>(this IServiceCollection services, IConfiguration section)
+        where TOptions : class
+        where TValidator : class, IValidator<TOptions>
+    {
+        services.AddSingleton<IValidator<TOptions>, TValidator>();
+        services.AddSingleton<IValidateOptions<TOptions>, FluentValidateOptions<TOptions>>();
+
+        return services.AddOptions<TOptions>().Bind(section).ValidateOnStart();
     }
 }
