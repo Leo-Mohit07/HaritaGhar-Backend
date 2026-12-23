@@ -1,0 +1,14 @@
+<Project>
+
+  <!--
+    Shared settings for every project in the solution. Keeping the target framework here
+    means the layers can never drift onto different runtimes again, which is what caused
+    the net9.0 projects to pull in 10.x Microsoft.Extensions packages.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
