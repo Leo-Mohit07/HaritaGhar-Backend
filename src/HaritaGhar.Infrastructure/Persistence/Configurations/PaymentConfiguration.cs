@@ -46,6 +46,10 @@ internal sealed class RefundConfiguration : IEntityTypeConfiguration<Refund>
         builder.Property(refund => refund.LastError).HasMaxLength(Refund.LastErrorMaxLength);
         builder.Property<uint>("xmin").IsRowVersion();
 
+        // A refund without its payment could not be explained to anyone, so not even a manual script may
+        // delete a payment that has one.
+        builder.HasOne<Payment>().WithMany().HasForeignKey(refund => refund.PaymentId).OnDelete(DeleteBehavior.Restrict);
+
         // The backstop against refunding one payment twice when two webhooks for it arrive together.
         builder.HasIndex(refund => refund.ProviderPaymentId).IsUnique();
         builder.HasIndex(refund => refund.OrderId);

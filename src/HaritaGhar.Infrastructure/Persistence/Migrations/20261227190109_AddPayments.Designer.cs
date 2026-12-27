@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace HaritaGhar.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261227184242_AddPayments")]
+    [Migration("20261227190109_AddPayments")]
     partial class AddPayments
     {
         /// <inheritdoc />
@@ -1052,6 +1052,9 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrderId")
                         .HasDatabaseName("ix_refunds_order_id");
 
+                    b.HasIndex("PaymentId")
+                        .HasDatabaseName("ix_refunds_payment_id");
+
                     b.HasIndex("ProviderPaymentId")
                         .IsUnique()
                         .HasDatabaseName("ix_refunds_provider_payment_id");
@@ -1478,6 +1481,16 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_partner_documents_partners_partner_id");
+                });
+
+            modelBuilder.Entity("HaritaGhar.Domain.Payments.Refund", b =>
+                {
+                    b.HasOne("HaritaGhar.Domain.Payments.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_refunds_payments_payment_id");
                 });
 
             modelBuilder.Entity("HaritaGhar.Domain.Users.Device", b =>
