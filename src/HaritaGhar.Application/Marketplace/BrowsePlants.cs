@@ -2,13 +2,14 @@ using FluentValidation;
 using HaritaGhar.Application.Abstractions.Messaging;
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Marketplace;
+using HaritaGhar.Domain.MasterData;
 
 namespace HaritaGhar.Application.Marketplace;
 
 // With a latitude and longitude the list only contains plants whose seller delivers to that point.
 public sealed record BrowsePlantsQuery(
     string? Search,
-    PlantCategory? Category,
+    string? Category,
     Guid? CityId,
     Guid? SellerId,
     long? MinPriceInPaise,
@@ -27,7 +28,7 @@ internal sealed class BrowsePlantsQueryValidator : AbstractValidator<BrowsePlant
     public BrowsePlantsQueryValidator()
     {
         RuleFor(query => query.Search).MaximumLength(100);
-        RuleFor(query => query.Category).IsInEnum();
+        RuleFor(query => query.Category).MaximumLength(MasterItem.CodeMaxLength);
         RuleFor(query => query.MinPriceInPaise).GreaterThanOrEqualTo(0);
         RuleFor(query => query.MaxPriceInPaise).GreaterThanOrEqualTo(query => query.MinPriceInPaise ?? 0);
         RuleFor(query => query.Latitude).InclusiveBetween(-90m, 90m);
@@ -43,12 +44,24 @@ internal sealed class BrowsePlantsQueryValidator : AbstractValidator<BrowsePlant
     }
 }
 
-internal sealed class BrowsePlantsHandlers(IPlantQueries plantQueries)
+internal sealed class BrowsePlantsHandlers(IPlantQueries plantQueries, IMasterItemRepository masterItemRepository)
     : IQueryHandler<BrowsePlantsQuery, PagedResponse<PlantSummaryResponse>>,
       IQueryHandler<GetPlantQuery, PlantDetailsResponse>
 {
     public async Task<Result<PagedResponse<PlantSummaryResponse>>> Handle(BrowsePlantsQuery query, CancellationToken cancellationToken)
     {
+        // Resolved to the stored spelling first, so "indoor" works and a typo is reported instead of
+        // looking like an empty shop.
+        MasterItem? category = null;
+        if (!string.IsNullOrWhiteSpace(query.Category))
+        {
+            category = await masterItemRepository.GetAsync(MasterList.PlantCategories, query.Category, cancellationToken);
+            if (category is null)
+            {
+                return PlantErrors.CategoryNotFound;
+            }
+        }
+
         var deliverTo = query.Latitude is { } latitude && query.Longitude is { } longitude
             ? GeoCoordinate.Create(latitude, longitude).Value
             : null;
@@ -56,7 +69,7 @@ internal sealed class BrowsePlantsHandlers(IPlantQueries plantQueries)
         return await plantQueries.BrowseAsync(
             new PlantFilter(
                 string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(),
-                query.Category,
+                category?.Code,
                 query.CityId,
                 query.SellerId,
                 query.MinPriceInPaise,

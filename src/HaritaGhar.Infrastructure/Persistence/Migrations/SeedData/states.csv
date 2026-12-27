@@ -1,0 +1,37 @@
+code,name,gst_code,is_union_territory
+AN,Andaman and Nicobar Islands,35,true
+AP,Andhra Pradesh,37,false
+AR,Arunachal Pradesh,12,false
+AS,Assam,18,false
+BR,Bihar,10,false
+CG,Chhattisgarh,22,false
+CH,Chandigarh,04,true
+DD,Dadra and Nagar Haveli and Daman and Diu,26,true
+DL,Delhi,07,true
+GA,Goa,30,false
+GJ,Gujarat,24,false
+HP,Himachal Pradesh,02,false
+HR,Haryana,06,false
+JH,Jharkhand,20,false
+JK,Jammu and Kashmir,01,true
+KA,Karnataka,29,false
+KL,Keralam,32,false
+LA,Ladakh,38,true
+LD,Lakshadweep,31,true
+MH,Maharashtra,27,false
+ML,Meghalaya,17,false
+MN,Manipur,14,false
+MP,Madhya Pradesh,23,false
+MZ,Mizoram,15,false
+NL,Nagaland,13,false
+OD,Odisha,21,false
+PB,Punjab,03,false
+PY,Puducherry,34,true
+RJ,Rajasthan,08,false
+SK,Sikkim,11,false
+TG,Telangana,36,false
+TN,Tamil Nadu,33,false
+TR,Tripura,16,false
+UK,Uttarakhand,05,false
+UP,Uttar Pradesh,09,false
+WB,West Bengal,19,false

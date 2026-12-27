@@ -6,6 +6,7 @@ using HaritaGhar.Application.Partners;
 using HaritaGhar.Application.Taxes;
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Marketplace;
+using HaritaGhar.Domain.MasterData;
 using HaritaGhar.Domain.Partners;
 using HaritaGhar.Domain.Taxes;
 
@@ -15,7 +16,7 @@ public sealed record PlantInput(
     string Name,
     string? ScientificName,
     string Description,
-    PlantCategory Category,
+    string Category,
     SunlightNeed Sunlight,
     WateringNeed Watering,
     long PriceInPaise,
@@ -48,7 +49,7 @@ internal sealed class PlantInputValidator : AbstractValidator<PlantInput>
         RuleFor(input => input.Name).NotEmpty().MaximumLength(PlantListing.NameMaxLength);
         RuleFor(input => input.ScientificName).MaximumLength(PlantListing.NameMaxLength);
         RuleFor(input => input.Description).NotEmpty().MaximumLength(PlantListing.DescriptionMaxLength);
-        RuleFor(input => input.Category).IsInEnum();
+        RuleFor(input => input.Category).NotEmpty().MaximumLength(MasterItem.CodeMaxLength);
         RuleFor(input => input.Sunlight).IsInEnum();
         RuleFor(input => input.Watering).IsInEnum();
         RuleFor(input => input.PriceInPaise).InclusiveBetween(PlantListing.MinPriceInPaise, PlantListing.MaxPriceInPaise);
@@ -99,6 +100,7 @@ internal sealed class ManagePlantsHandlers(
     IPlantQueries plantQueries,
     IPartnerRepository partnerRepository,
     ITaxRuleRepository taxRuleRepository,
+    IMasterItemRepository masterItemRepository,
     ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
@@ -200,6 +202,11 @@ internal sealed class ManagePlantsHandlers(
 
     private async Task<Result<PlantDetails>> ToDetailsAsync(PlantInput input, CancellationToken cancellationToken)
     {
+        if (await masterItemRepository.GetAsync(MasterList.PlantCategories, input.Category, cancellationToken) is not PlantCategory category)
+        {
+            return PlantErrors.CategoryNotFound;
+        }
+
         TaxRule? taxRule = null;
         if (input.TaxRuleId is { } taxRuleId)
         {
@@ -220,7 +227,7 @@ internal sealed class ManagePlantsHandlers(
             input.Name,
             input.ScientificName,
             input.Description,
-            input.Category,
+            category,
             input.Sunlight,
             input.Watering,
             price.Value,

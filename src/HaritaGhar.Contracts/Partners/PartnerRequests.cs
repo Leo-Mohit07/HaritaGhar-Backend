@@ -26,3 +26,5 @@ public sealed record SuspendPartnerRequest(string Reason);
 public sealed record WorkingHoursRequest(string Day, string Start, string End);
 
 public sealed record SetPartnerAvailabilityRequest(bool AcceptingWork, IReadOnlyList<WorkingHoursRequest>? WorkingHours);
+
+public sealed record SetKycRequirementsRequest(IReadOnlyList<string>? Documents);

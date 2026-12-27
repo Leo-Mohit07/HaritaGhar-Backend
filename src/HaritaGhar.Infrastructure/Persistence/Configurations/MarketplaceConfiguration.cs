@@ -1,6 +1,7 @@
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Customers;
 using HaritaGhar.Domain.Marketplace;
+using HaritaGhar.Domain.MasterData;
 using HaritaGhar.Domain.Partners;
 using HaritaGhar.Domain.Taxes;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,7 @@ internal sealed class PlantListingConfiguration : IEntityTypeConfiguration<Plant
         builder.Property(plant => plant.Name).HasMaxLength(PlantListing.NameMaxLength).IsRequired();
         builder.Property(plant => plant.ScientificName).HasMaxLength(PlantListing.NameMaxLength);
         builder.Property(plant => plant.Description).HasMaxLength(PlantListing.DescriptionMaxLength).IsRequired();
-        builder.Property(plant => plant.Category).HasConversion<string>().HasMaxLength(30);
+        builder.Property(plant => plant.CategoryCode).HasColumnName("category").HasMaxLength(MasterItem.CodeMaxLength);
         builder.Property(plant => plant.Sunlight).HasConversion<string>().HasMaxLength(20);
         builder.Property(plant => plant.Watering).HasConversion<string>().HasMaxLength(20);
         builder.Property(plant => plant.Status).HasConversion<string>().HasMaxLength(20);
@@ -37,8 +38,13 @@ internal sealed class PlantListingConfiguration : IEntityTypeConfiguration<Plant
         builder.Property<string[]>("_photoUrls").HasColumnName("photo_urls").IsRequired();
         builder.Property<uint>("xmin").IsRowVersion();
 
+        // Master data is shared by every module, so unlike other links between modules this one is a real
+        // foreign key.
+        builder.HasOne<PlantCategory>().WithMany()
+            .HasForeignKey(plant => plant.CategoryCode).HasPrincipalKey(category => category.Code).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(plant => new { plant.PartnerId, plant.Status });
-        builder.HasIndex(plant => new { plant.Category, plant.CreatedAtUtc })
+        builder.HasIndex(plant => new { plant.CategoryCode, plant.CreatedAtUtc })
             .HasFilter("status = 'Published'").HasDatabaseName("ix_plant_listings_browse");
     }
 }

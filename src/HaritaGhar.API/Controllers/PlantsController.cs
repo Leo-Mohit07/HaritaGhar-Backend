@@ -30,11 +30,10 @@ public sealed class PlantsController(ISender sender) : ApiControllerBase(sender)
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
-        PlantCategory? parsedCategory = string.IsNullOrWhiteSpace(category) ? null : ParseEnum<PlantCategory>(category);
         return FromResult(await Sender.Send(
             new BrowsePlantsQuery(
                 search,
-                parsedCategory,
+                category,
                 cityId,
                 sellerId,
                 minPriceInPaise,

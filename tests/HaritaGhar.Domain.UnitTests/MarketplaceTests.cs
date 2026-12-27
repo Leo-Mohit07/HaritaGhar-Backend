@@ -19,13 +19,13 @@ public sealed class MarketplaceTests
     {
         const PartnerCapabilities capabilities = PartnerCapabilities.PlantSeller;
         var seller = Partner.Register(Guid.NewGuid(), PhoneNumber.Create("+918888877777").Value, "Ravi More", capabilities, Now).Value;
-        foreach (var type in Partner.RequiredDocuments)
+        foreach (var type in KycPolicy.StandardDocuments)
         {
             var document = seller.SubmitDocument(type, "https://files.example.com/doc.jpg", Now).Value;
             seller.ApproveDocument(document.Id, Guid.NewGuid(), Now);
         }
 
-        seller.Activate(Guid.NewGuid(), Now);
+        seller.Activate(Guid.NewGuid(), KycPolicy.Standard, Now);
         seller.UpdateProfile("Ravi More", "More Nursery", null, null, null, capabilities, Pune, 20m, Guid.NewGuid(), Now);
         seller.SetAcceptingWork(acceptingWork, Now);
         return seller;
@@ -35,7 +35,7 @@ public sealed class MarketplaceTests
         TaxRule.Create("GST 5", "0602", 500, treatment, TaxAppliesTo.Goods, Now).Value;
 
     private static PlantDetails Details(long priceInPaise = 10_500, TaxRule? taxRule = null, bool withPhoto = true) => new(
-        "Tulsi", "Ocimum tenuiflorum", "Holy basil in a 4 inch pot.", PlantCategory.Medicinal, SunlightNeed.FullSun, WateringNeed.Daily,
+        "Tulsi", "Ocimum tenuiflorum", "Holy basil in a 4 inch pot.", TestCategories.Create("Medicinal"), SunlightNeed.FullSun, WateringNeed.Daily,
         Money.Create(priceInPaise).Value, taxRule, withPhoto ? ["https://files.example.com/tulsi.jpg"] : []);
 
     private PlantListing Plant(int stock = 10, long priceInPaise = 10_500, TaxRule? taxRule = null, Guid? partnerId = null)

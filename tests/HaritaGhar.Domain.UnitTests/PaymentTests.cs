@@ -21,12 +21,12 @@ public sealed class PaymentTests
         var pune = GeoCoordinate.Create(18.520430m, 73.856744m).Value;
         const PartnerCapabilities capabilities = PartnerCapabilities.PlantSeller;
         var seller = Partner.Register(Guid.NewGuid(), PhoneNumber.Create("+918888877777").Value, "Ravi More", capabilities, Now).Value;
-        foreach (var type in Partner.RequiredDocuments)
+        foreach (var type in KycPolicy.StandardDocuments)
         {
             seller.ApproveDocument(seller.SubmitDocument(type, "https://files.example.com/doc.jpg", Now).Value.Id, Guid.NewGuid(), Now);
         }
 
-        seller.Activate(Guid.NewGuid(), Now);
+        seller.Activate(Guid.NewGuid(), KycPolicy.Standard, Now);
         seller.UpdateProfile("Ravi More", "More Nursery", null, null, null, capabilities, pune, 20m, Guid.NewGuid(), Now);
         seller.SetAcceptingWork(true, Now);
 
@@ -35,7 +35,7 @@ public sealed class PaymentTests
             new AddressDetails("Home", AddressType.Home, "12 MG Road", null, null, "Pune", Guid.NewGuid(), "411001", pune), false, Now).Value;
         var plant = PlantListing.Create(
             seller.Id,
-            new PlantDetails("Tulsi", null, "Holy basil.", PlantCategory.Medicinal, SunlightNeed.FullSun, WateringNeed.Daily,
+            new PlantDetails("Tulsi", null, "Holy basil.", TestCategories.Create("Medicinal"), SunlightNeed.FullSun, WateringNeed.Daily,
                 Money.Create(Total).Value, null, ["https://files.example.com/tulsi.jpg"]),
             5,
             Now).Value;

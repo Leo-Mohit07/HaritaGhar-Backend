@@ -22,6 +22,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Persistence\Migrations\SeedData\*.csv" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="HaritaGhar.Infrastructure.Tests" />
   </ItemGroup>
 

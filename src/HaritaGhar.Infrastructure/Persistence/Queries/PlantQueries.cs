@@ -39,7 +39,7 @@ internal sealed class PlantQueries(ApplicationDbContext dbContext) : IPlantQueri
 
         if (filter.Category is { } category)
         {
-            plants = plants.Where(plant => plant.Category == category);
+            plants = plants.Where(plant => plant.CategoryCode == category);
         }
 
         if (filter.MinPriceInPaise is { } minPrice)
@@ -83,7 +83,7 @@ internal sealed class PlantQueries(ApplicationDbContext dbContext) : IPlantQueri
                 plant.Id,
                 plant.Name,
                 plant.ScientificName,
-                plant.Category,
+                plant.CategoryCode,
                 PriceInPaise = plant.Price.AmountInPaise,
                 Photos = EF.Property<string[]>(plant, "_photoUrls"),
                 plant.StockQuantity,
@@ -126,7 +126,7 @@ internal sealed class PlantQueries(ApplicationDbContext dbContext) : IPlantQueri
             row.Id,
             row.Name,
             row.ScientificName,
-            row.Category.ToString(),
+            row.CategoryCode,
             row.PriceInPaise,
             row.Photos.FirstOrDefault(),
             row.StockQuantity > 0,
@@ -156,7 +156,7 @@ internal sealed class PlantQueries(ApplicationDbContext dbContext) : IPlantQueri
                 row.Plant.Name,
                 row.Plant.ScientificName,
                 row.Plant.Description,
-                row.Plant.Category.ToString(),
+                row.Plant.CategoryCode,
                 row.Plant.Sunlight.ToString(),
                 row.Plant.Watering.ToString(),
                 row.Plant.Price.AmountInPaise,

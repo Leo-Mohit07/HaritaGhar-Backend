@@ -68,7 +68,7 @@ public sealed class PartnerPlantsController(ISender sender) : ApiControllerBase(
         request.Name,
         request.ScientificName,
         request.Description,
-        ParseEnum<PlantCategory>(request.Category),
+        request.Category,
         ParseEnum<SunlightNeed>(request.Sunlight),
         ParseEnum<WateringNeed>(request.Watering),
         request.PriceInPaise,

@@ -8,10 +8,11 @@ public sealed class City : AggregateRoot
 {
     public const int NameMaxLength = 100;
 
-    private City(Guid id, Guid stateId, string name, GeoCoordinate? centre)
+    private City(Guid id, Guid stateId, Guid? districtId, string name, GeoCoordinate? centre)
         : base(id)
     {
         StateId = stateId;
+        DistrictId = districtId;
         Name = name;
         Centre = centre;
         IsActive = true;
@@ -23,6 +24,9 @@ public sealed class City : AggregateRoot
 
     public Guid StateId { get; private set; }
 
+    // Null only for cities added before districts existed.
+    public Guid? DistrictId { get; private set; }
+
     public string Name { get; private set; } = string.Empty;
 
     // Used to show a sensible map position and to pick the nearest serviceable city for a pin drop.
@@ -30,8 +34,14 @@ public sealed class City : AggregateRoot
 
     public bool IsActive { get; private set; }
 
-    public static City Create(Guid stateId, string name, GeoCoordinate? centre) =>
-        new(Guid.CreateVersion7(), stateId, name.Trim(), centre);
+    public static City Create(Guid stateId, Guid? districtId, string name, GeoCoordinate? centre) =>
+        new(Guid.CreateVersion7(), stateId, districtId, name.Trim(), centre);
+
+    public void Update(string name, Guid? districtId)
+    {
+        Name = name.Trim();
+        DistrictId = districtId;
+    }
 
     public void SetActive(bool isActive) => IsActive = isActive;
 }

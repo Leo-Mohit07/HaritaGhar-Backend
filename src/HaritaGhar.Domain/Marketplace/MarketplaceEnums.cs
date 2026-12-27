@@ -1,20 +1,5 @@
 namespace HaritaGhar.Domain.Marketplace;
 
-// Stored as text, so adding a category later needs no migration.
-public enum PlantCategory
-{
-    Indoor = 1,
-    Outdoor = 2,
-    Flowering = 3,
-    Fruit = 4,
-    Vegetable = 5,
-    Medicinal = 6,
-    Succulent = 7,
-    Tree = 8,
-    Climber = 9,
-    Other = 10
-}
-
 public enum SunlightNeed
 {
     FullSun = 1,

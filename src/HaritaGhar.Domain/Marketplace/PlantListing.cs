@@ -1,4 +1,5 @@
 using HaritaGhar.Domain.Common;
+using HaritaGhar.Domain.MasterData;
 using HaritaGhar.Domain.Taxes;
 
 namespace HaritaGhar.Domain.Marketplace;
@@ -41,7 +42,8 @@ public sealed class PlantListing : AggregateRoot
 
     public string Description { get; private set; } = string.Empty;
 
-    public PlantCategory Category { get; private set; }
+    // The code of an entry in the plant categories list.
+    public string CategoryCode { get; private set; } = string.Empty;
 
     public SunlightNeed Sunlight { get; private set; }
 
@@ -104,10 +106,17 @@ public sealed class PlantListing : AggregateRoot
             return PlantErrors.UnusableTaxRule;
         }
 
+        // A category the admins have hidden may stay on the plants that already use it, otherwise hiding one
+        // would stop those sellers from correcting so much as a price.
+        if (!details.Category.IsActive && details.Category.Code != CategoryCode)
+        {
+            return PlantErrors.CategoryHidden;
+        }
+
         Name = details.Name.Trim();
         ScientificName = string.IsNullOrWhiteSpace(details.ScientificName) ? null : details.ScientificName.Trim();
         Description = details.Description.Trim();
-        Category = details.Category;
+        CategoryCode = details.Category.Code;
         Sunlight = details.Sunlight;
         Watering = details.Watering;
         Price = details.Price;

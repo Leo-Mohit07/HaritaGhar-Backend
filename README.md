@@ -192,11 +192,28 @@ WhatsApp delivery needs an approved **authentication** template whose name is se
 | Users admin | suspend and reactivate under `/api/v1/admin/users` |
 | Tax rules | GST rules (rate, inclusive or exclusive, HSN or SAC code) under `/api/v1/admin/tax-rules`, with `GET .../{id}/preview?amountInPaise=&interState=` showing the CGST, SGST or IGST split |
 | Roles | list roles and permissions, grant and revoke under `/api/v1/admin/roles` |
-| Locations | public `GET /api/v1/locations/states` and `.../states/{id}/cities`; admin create and enable or disable under `/api/v1/admin/locations` |
+| Locations | public `GET /api/v1/locations/states`, `.../states/{id}/districts`, `.../states/{id}/cities?districtId=` and `.../postal-codes/{code}`; admin create, rename and enable or disable under `/api/v1/admin/locations` |
+| Master data | lists such as units, crops and equipment types; see [Master data](#master-data) |
+| KYC rules | which documents each partner type needs, under `/api/v1/admin/kyc-requirements` |
+| Commission | HaritaGhar's rate per partner type, with start dates, under `/api/v1/admin/commission-rates` |
 | Plants (public) | `GET /api/v1/plants` with search, category, city, seller, price and stock filters, sorting and paging; `GET /api/v1/plants/{id}` |
 | Plants (seller) | list, create, edit, set stock, publish, unpublish and remove under `/api/v1/partners/me/plants`, and the GST rules a plant can use at `.../tax-rules` |
 | Payments | pay for an order, see its refunds, and the Razorpay webhook; see [Payments](#payments) |
 | Orders | customers place, list, view and cancel under `/api/v1/orders`; sellers list and view theirs under `/api/v1/partners/me/orders` |
+
+## Master data
+
+The `AddMasterData` migration fills a new database with 36 states and union territories, 791 districts, 7,257 cities, 19,532 PIN codes, 26 GST rules and the lists below. Sources and known gaps are in [SOURCES.md](src/HaritaGhar.Infrastructure/Persistence/Migrations/SeedData/SOURCES.md). It runs once per database, so later deployments never undo what an admin changed.
+
+**The GST rates still need an accountant's confirmation before real sales.**
+
+**Lists.** `GET /api/v1/master-data/{list}` is public and returns the active entries, with Hindi names under `translations`. The lists are `plant-categories`, `units`, `equipment-types`, `worker-skills`, `care-services`, `land-types`, `soil-types`, `crops` and `reasons`. Admins see hidden entries too, and add, edit and hide them under `/api/v1/admin/master-data/{list}`. An entry's `code` is what other records store, so it never changes, and entries are hidden rather than deleted. A plant's `category` is a code from `plant-categories`.
+
+**PIN codes.** `GET /api/v1/locations/postal-codes/{code}` returns the state, district and cities for an address form. A PIN code that crosses a border returns several areas, the likeliest first. Orders do not use it yet: they still take the state from the address's city.
+
+**KYC rules.** Every partner type starts with Aadhaar, PAN, bank account and selfie. A partner with several types needs the documents of all of them. New rules apply the next time someone is activated or reinstated; active partners stay active.
+
+**Commission.** No rate is set, because it is a business decision. A new rate starts now or later, never in the past, and only one that has not started can be withdrawn. Nothing deducts commission yet.
 
 ## Plant marketplace
 
@@ -232,11 +249,11 @@ Orders are paid through Razorpay. Card and UPI details never reach this API.
 
 ## Admin permissions
 
-Admin endpoints check a permission as well as the Admin or SuperAdmin role: `users.read`, `users.suspend`, `partners.read`, `partners.review`, `locations.manage`, `tax.manage`, `payments.manage` and `roles.manage`. They are seeded at startup. Admin gets everything except `roles.manage`; SuperAdmin gets everything and cannot lose it. A SuperAdmin can change Admin permissions at runtime, and the change applies within five minutes because permissions are cached.
+Admin endpoints check a permission as well as the Admin or SuperAdmin role: `users.read`, `users.suspend`, `partners.read`, `partners.review`, `locations.manage`, `tax.manage`, `payments.manage`, `masterdata.manage`, `kyc.manage`, `commission.manage` and `roles.manage`. They are seeded at startup. Admin gets everything except `kyc.manage`, `commission.manage` and `roles.manage`; SuperAdmin gets everything and cannot lose it. A SuperAdmin can change Admin permissions at runtime, and the change applies within five minutes because permissions are cached.
 
 ## Caching
 
-Locations, tax rules and role permissions are cached with HybridCache. With `ConnectionStrings:Redis` set, Redis is the shared second level so all API instances agree; without it the cache is in memory only. Every change clears the related entries by tag.
+Locations, master data lists, tax rules and role permissions are cached with HybridCache. With `ConnectionStrings:Redis` set, Redis is the shared second level so all API instances agree; without it the cache is in memory only. Every change clears the related entries by tag.
 
 ## Tests
 

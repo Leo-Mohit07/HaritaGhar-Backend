@@ -6,7 +6,7 @@ namespace HaritaGhar.Application.Marketplace;
 
 public sealed record PlantFilter(
     string? Search,
-    PlantCategory? Category,
+    string? Category,
     Guid? CityId,
     Guid? SellerId,
     long? MinPriceInPaise,

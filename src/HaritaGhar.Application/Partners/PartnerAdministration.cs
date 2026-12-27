@@ -54,6 +54,7 @@ internal sealed class SuspendPartnerCommandValidator : AbstractValidator<Suspend
 // Admin side of partner onboarding: reviewing KYC and deciding who may sell or serve on the platform.
 internal sealed class PartnerAdministrationHandlers(
     IPartnerRepository partnerRepository,
+    IKycRequirementRepository kycRequirementRepository,
     IPartnerQueries partnerQueries,
     ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
@@ -71,7 +72,7 @@ internal sealed class PartnerAdministrationHandlers(
     public async Task<Result<PartnerProfileResponse>> Handle(GetPartnerQuery query, CancellationToken cancellationToken)
     {
         var partner = await partnerRepository.GetByIdAsync(query.PartnerId, cancellationToken);
-        return partner is null ? PartnerErrors.NotFound : PartnerProfileResponse.From(partner);
+        return partner is null ? PartnerErrors.NotFound : PartnerProfileResponse.From(partner, await kycRequirementRepository.GetPolicyAsync(cancellationToken));
     }
 
     public Task<Result> Handle(ReviewPartnerDocumentCommand command, CancellationToken cancellationToken) =>
@@ -79,8 +80,11 @@ internal sealed class PartnerAdministrationHandlers(
             ? partner.ApproveDocument(command.DocumentId, currentUser.UserId, Now)
             : partner.RejectDocument(command.DocumentId, command.RejectionReason!, currentUser.UserId, Now), cancellationToken);
 
-    public Task<Result> Handle(ActivatePartnerCommand command, CancellationToken cancellationToken) =>
-        ChangeAsync(command.PartnerId, partner => partner.Activate(currentUser.UserId, Now), cancellationToken);
+    public async Task<Result> Handle(ActivatePartnerCommand command, CancellationToken cancellationToken)
+    {
+        var policy = await kycRequirementRepository.GetPolicyAsync(cancellationToken);
+        return await ChangeAsync(command.PartnerId, partner => partner.Activate(currentUser.UserId, policy, Now), cancellationToken);
+    }
 
     public Task<Result> Handle(SuspendPartnerCommand command, CancellationToken cancellationToken) =>
         ChangeAsync(command.PartnerId, partner =>
@@ -89,8 +93,11 @@ internal sealed class PartnerAdministrationHandlers(
             return Result.Success();
         }, cancellationToken);
 
-    public Task<Result> Handle(ReinstatePartnerCommand command, CancellationToken cancellationToken) =>
-        ChangeAsync(command.PartnerId, partner => partner.Reinstate(Now), cancellationToken);
+    public async Task<Result> Handle(ReinstatePartnerCommand command, CancellationToken cancellationToken)
+    {
+        var policy = await kycRequirementRepository.GetPolicyAsync(cancellationToken);
+        return await ChangeAsync(command.PartnerId, partner => partner.Reinstate(policy, Now), cancellationToken);
+    }
 
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 

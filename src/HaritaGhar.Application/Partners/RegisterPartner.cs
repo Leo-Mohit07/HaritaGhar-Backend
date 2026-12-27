@@ -21,6 +21,7 @@ internal sealed class RegisterPartnerCommandValidator : AbstractValidator<Regist
 
 internal sealed class RegisterPartnerCommandHandler(
     IPartnerRepository partnerRepository,
+    IKycRequirementRepository kycRequirementRepository,
     IUserRepository userRepository,
     ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
@@ -49,6 +50,6 @@ internal sealed class RegisterPartnerCommandHandler(
         partnerRepository.Add(registration.Value);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return PartnerProfileResponse.From(registration.Value);
+        return PartnerProfileResponse.From(registration.Value, await kycRequirementRepository.GetPolicyAsync(cancellationToken));
     }
 }

@@ -26,6 +26,10 @@ public static class PlantErrors
     public static readonly Error UnusableTaxRule = Error.Conflict(
         "Plant.UnusableTaxRule", "Choose an active GST rule for goods whose tax is included in the price.");
 
+    public static readonly Error CategoryNotFound = Error.Validation("Plant.CategoryNotFound", "Choose a category from the list.");
+
+    public static readonly Error CategoryHidden = Error.Conflict("Plant.CategoryHidden", "This category is no longer offered. Choose another one.");
+
     public static Error NotAvailable(string name) => Error.Conflict("Plant.NotAvailable", $"{name} is not available right now.");
 
     public static Error InsufficientStock(string name, int available) =>

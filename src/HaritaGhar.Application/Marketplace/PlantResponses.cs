@@ -58,7 +58,7 @@ public sealed record MyPlantResponse(
         plant.Name,
         plant.ScientificName,
         plant.Description,
-        plant.Category.ToString(),
+        plant.CategoryCode,
         plant.Sunlight.ToString(),
         plant.Watering.ToString(),
         plant.Price.AmountInPaise,
