@@ -636,6 +636,11 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_orders_awaiting_payment")
                         .HasFilter("status = 'AwaitingPayment'");
 
+                    b.HasIndex("CustomerId", "PartnerId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_orders_one_unpaid_per_seller")
+                        .HasFilter("status = 'AwaitingPayment'");
+
                     b.HasIndex("CustomerId", "PlacedAtUtc")
                         .HasDatabaseName("ix_orders_customer_id_placed_at_utc");
 
@@ -716,6 +721,9 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OrderId")
                         .HasDatabaseName("ix_order_items_order_id");
+
+                    b.HasIndex("PlantId")
+                        .HasDatabaseName("ix_order_items_plant_id");
 
                     b.ToTable("order_items", "marketplace");
                 });
@@ -2256,6 +2264,13 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_order_items_orders_order_id");
+
+                    b.HasOne("HaritaGhar.Domain.Marketplace.PlantListing", null)
+                        .WithMany()
+                        .HasForeignKey("PlantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_items_plant_listing_plant_id");
                 });
 
             modelBuilder.Entity("HaritaGhar.Domain.Marketplace.PlantListing", b =>

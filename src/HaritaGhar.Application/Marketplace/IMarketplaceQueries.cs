@@ -35,5 +35,7 @@ public interface IOrderQueries
     Task<PagedResponse<OrderSummaryResponse>> ListForSellerAsync(
         Guid partnerId, OrderStatus? status, int page, int pageSize, CancellationToken cancellationToken = default);
 
+    Task<bool> HasUnpaidOrderAsync(Guid customerId, Guid partnerId, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Guid>> ListPaymentOverdueAsync(DateTime nowUtc, int limit, CancellationToken cancellationToken = default);
 }

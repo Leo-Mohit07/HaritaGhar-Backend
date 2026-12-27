@@ -8,6 +8,9 @@ public sealed class City : AggregateRoot
 {
     public const int NameMaxLength = 100;
 
+    // Generous on purpose: farms and outskirts count as the nearest city, and a false refusal costs a sale.
+    public const double MaxDistanceFromCentreKm = 100;
+
     private City(Guid id, Guid stateId, Guid? districtId, string name, GeoCoordinate? centre)
         : base(id)
     {
@@ -42,6 +45,10 @@ public sealed class City : AggregateRoot
         Name = name.Trim();
         DistrictId = districtId;
     }
+
+    // Tells a mistaken city apart from a real one. A city without a centre cannot be checked, so it passes.
+    public bool CouldContain(GeoCoordinate location) =>
+        Centre is null || Centre.DistanceInKilometresTo(location) <= MaxDistanceFromCentreKm;
 
     public void SetActive(bool isActive) => IsActive = isActive;
 }

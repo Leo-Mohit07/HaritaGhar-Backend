@@ -8,6 +8,7 @@ using HaritaGhar.Domain.Locations;
 using HaritaGhar.Domain.Marketplace;
 using HaritaGhar.Domain.Partners;
 using HaritaGhar.Domain.Taxes;
+using HaritaGhar.Domain.Users;
 
 namespace HaritaGhar.Application.Marketplace;
 
@@ -38,9 +39,11 @@ internal sealed class PlaceOrderCommandValidator : AbstractValidator<PlaceOrderC
 // because the request id stays the same.
 internal sealed class PlaceOrderCommandHandler(
     IOrderRepository orderRepository,
+    IOrderQueries orderQueries,
     IPlantListingRepository plantRepository,
     ICustomerRepository customerRepository,
     IPartnerRepository partnerRepository,
+    IUserRepository userRepository,
     ILocationRepository locationRepository,
     ITaxRuleRepository taxRuleRepository,
     ICurrentUser currentUser,
@@ -79,6 +82,19 @@ internal sealed class PlaceOrderCommandHandler(
         if (seller is null)
         {
             return OrderErrors.SellerUnavailable;
+        }
+
+        // An admin can suspend the login without touching the partner profile. Asking the user directly, instead
+        // of copying the status, means reactivating the login also brings the shop back.
+        var sellerLogin = await userRepository.GetByIdAsync(seller.UserId, cancellationToken);
+        if (sellerLogin?.Status != UserStatus.Active)
+        {
+            return OrderErrors.SellerUnavailable;
+        }
+
+        if (await orderQueries.HasUnpaidOrderAsync(customer.Id, seller.Id, cancellationToken))
+        {
+            return OrderErrors.UnpaidOrderExists;
         }
 
         var isInterState = await IsInterStateAsync(seller, address, cancellationToken);
@@ -120,7 +136,7 @@ internal sealed class PlaceOrderCommandHandler(
     private async Task<Result<bool>> IsInterStateAsync(Partner seller, CustomerAddress address, CancellationToken cancellationToken)
     {
         var sellerCity = seller.CityId is { } sellerCityId ? await locationRepository.GetCityAsync(sellerCityId, cancellationToken) : null;
-        if (sellerCity is null)
+        if (sellerCity is null || !await IsServedAsync(sellerCity, cancellationToken))
         {
             return OrderErrors.SellerUnavailable;
         }
@@ -131,6 +147,21 @@ internal sealed class PlaceOrderCommandHandler(
             return OrderErrors.AddressCityRequired;
         }
 
+        if (!await IsServedAsync(customerCity, cancellationToken))
+        {
+            return OrderErrors.CityNotServed;
+        }
+
+        // The city picks the GST split and the pin decides where the parcel goes, so they have to agree.
+        if (!customerCity.CouldContain(address.Location))
+        {
+            return OrderErrors.AddressCityMismatch;
+        }
+
         return sellerCity.StateId != customerCity.StateId;
     }
+
+    // Switching off a state switches off its cities too, without having to change each one.
+    private async Task<bool> IsServedAsync(City city, CancellationToken cancellationToken) =>
+        city.IsActive && await locationRepository.GetStateAsync(city.StateId, cancellationToken) is { IsActive: true };
 }

@@ -16,6 +16,11 @@ internal sealed class OrderQueries(ApplicationDbContext dbContext) : IOrderQueri
         Guid partnerId, OrderStatus? status, int page, int pageSize, CancellationToken cancellationToken = default) =>
         ListAsync(order => order.PartnerId == partnerId, status, page, pageSize, cancellationToken);
 
+    public Task<bool> HasUnpaidOrderAsync(Guid customerId, Guid partnerId, CancellationToken cancellationToken = default) =>
+        dbContext.Set<Order>().AnyAsync(
+            order => order.CustomerId == customerId && order.PartnerId == partnerId && order.Status == OrderStatus.AwaitingPayment,
+            cancellationToken);
+
     public async Task<IReadOnlyList<Guid>> ListPaymentOverdueAsync(DateTime nowUtc, int limit, CancellationToken cancellationToken = default) =>
         await dbContext.Set<Order>().AsNoTracking()
             .Where(order => order.Status == OrderStatus.AwaitingPayment && order.PaymentDueAtUtc <= nowUtc)

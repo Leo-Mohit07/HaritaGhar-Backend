@@ -3,6 +3,7 @@ using HaritaGhar.Application.Marketplace;
 using HaritaGhar.Domain.Locations;
 using HaritaGhar.Domain.Marketplace;
 using HaritaGhar.Domain.Partners;
+using HaritaGhar.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace HaritaGhar.Infrastructure.Persistence.Queries;
@@ -11,15 +12,17 @@ internal sealed class PlantQueries(ApplicationDbContext dbContext) : IPlantQueri
 {
     private const double EarthRadiusKm = 6371.0088;
 
-    // Partner.IsTakingPlantOrders in SQL form, so that whatever a customer can find they can also order.
-    // Change both together.
+    // Partner.IsTakingPlantOrders in SQL form, plus the login and city checks PlaceOrder makes, so that
+    // whatever a customer can find they can also order. Change them together.
     private IQueryable<Partner> OpenSellers => dbContext.Set<Partner>().AsNoTracking().Where(seller =>
         seller.Status == PartnerStatus.Active
         && seller.IsAcceptingWork
         && (seller.Capabilities & PartnerCapabilities.PlantSeller) == PartnerCapabilities.PlantSeller
         && seller.BaseLocation != null
         && seller.ServiceRadiusKm != null
-        && seller.CityId != null);
+        && dbContext.Set<User>().Any(user => user.Id == seller.UserId && user.Status == UserStatus.Active)
+        && dbContext.Set<City>().Any(city => city.Id == seller.CityId && city.IsActive
+            && dbContext.Set<State>().Any(state => state.Id == city.StateId && state.IsActive)));
 
     private IQueryable<PlantListing> PublishedPlants =>
         dbContext.Set<PlantListing>().AsNoTracking().Where(plant => plant.Status == PlantListingStatus.Published);
@@ -76,8 +79,7 @@ internal sealed class PlantQueries(ApplicationDbContext dbContext) : IPlantQueri
         var rows =
             from plant in plants
             join seller in sellers on plant.PartnerId equals seller.Id
-            join city in dbContext.Set<City>() on seller.CityId equals city.Id into cities
-            from city in cities.DefaultIfEmpty()
+            join city in dbContext.Set<City>() on seller.CityId equals city.Id
             select new
             {
                 plant.Id,
@@ -91,7 +93,7 @@ internal sealed class PlantQueries(ApplicationDbContext dbContext) : IPlantQueri
                 SellerId = seller.Id,
                 seller.FullName,
                 seller.BusinessName,
-                CityName = city == null ? null : city.Name,
+                CityName = city.Name,
                 RadiusKm = (double)seller.ServiceRadiusKm!.Value,
                 DistanceKm = hasLocation
                     ? EarthRadiusKm * 2 * Math.Asin(Math.Min(1.0, Math.Sqrt(
@@ -144,9 +146,8 @@ internal sealed class PlantQueries(ApplicationDbContext dbContext) : IPlantQueri
             from plant in PublishedPlants
             where plant.Id == plantId
             join seller in OpenSellers on plant.PartnerId equals seller.Id
-            join city in dbContext.Set<City>() on seller.CityId equals city.Id into cities
-            from city in cities.DefaultIfEmpty()
-            select new { Plant = plant, Seller = seller, CityName = city == null ? null : city.Name })
+            join city in dbContext.Set<City>() on seller.CityId equals city.Id
+            select new { Plant = plant, Seller = seller, CityName = city.Name })
             .FirstOrDefaultAsync(cancellationToken);
 
         return row is null
