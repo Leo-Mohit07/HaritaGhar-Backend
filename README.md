@@ -138,7 +138,7 @@ The API listens on `http://localhost:8080`. With `Database__ApplyMigrationsOnSta
 
 ## Architecture
 
-A modular monolith in four layers. Each module (Users, Customers, Partners, Locations, and later the marketplace, rentals and contracts) has its own folder in every layer and its own PostgreSQL schema.
+A modular monolith in four layers. Each module (Users, Customers, Partners, Locations, Taxes, Marketplace, and later rentals and contracts) has its own folder in every layer and its own PostgreSQL schema.
 
 - **Domain**: aggregates, value objects (`PhoneNumber`, `Email`, `Money` in paise, `GeoCoordinate` with six decimal places), domain events and `Result`/`Error`. Business rules live on the aggregates and take the current time as a parameter so they are deterministic in tests.
 - **Application**: one MediatR command or query per use case, a FluentValidation validator for each, and handlers that return `Result`. A pipeline validates every request and logs its outcome and duration.
@@ -175,6 +175,21 @@ WhatsApp delivery needs an approved **authentication** template whose name is se
 | Tax rules | GST rules (rate, inclusive or exclusive, HSN or SAC code) under `/api/v1/admin/tax-rules`, with `GET .../{id}/preview?amountInPaise=&interState=` showing the CGST, SGST or IGST split |
 | Roles | list roles and permissions, grant and revoke under `/api/v1/admin/roles` |
 | Locations | public `GET /api/v1/locations/states` and `.../states/{id}/cities`; admin create and enable or disable under `/api/v1/admin/locations` |
+| Plants (public) | `GET /api/v1/plants` with search, category, city, seller, price and stock filters, sorting and paging; `GET /api/v1/plants/{id}` |
+| Plants (seller) | list, create, edit, set stock, publish, unpublish and remove under `/api/v1/partners/me/plants`, and the GST rules a plant can use at `.../tax-rules` |
+| Orders | customers place, list, view and cancel under `/api/v1/orders`; sellers list and view theirs under `/api/v1/partners/me/orders` |
+
+## Plant marketplace
+
+**Listing.** A partner with the `PlantSeller` capability can draft plants straight away, but can only publish once an admin has activated them and their profile has a city, a base location and a service radius. Published plants are shown to customers only while the seller is accepting work, so everything a customer can find can also be ordered.
+
+**Prices** are in paise and always include GST. Only active, tax inclusive GST rules for goods can be attached to a plant. If an admin later switches the rule off, the plant cannot be ordered until the seller picks another one.
+
+**Browsing** with `latitude` and `longitude` returns only plants whose seller delivers to that point, with the distance in kilometres, and allows `sort=Nearest`. The other sort values are `Newest`, `PriceLowToHigh` and `PriceHighToLow`.
+
+**Ordering.** One order is for one seller. The delivery address must have a `cityId`, because GST is split differently within a state and across states. The app generates a `requestId` per checkout and reuses it when retrying: a repeated request returns the first order. A `409` with code `General.ConcurrencyConflict` means someone bought the same plant at that moment, and the same request can be sent again.
+
+**Payment.** Placing an order reserves the stock and leaves the order in `AwaitingPayment` for 30 minutes. After that a background job marks it `Expired` and puts the plants back on sale. The payments module plugs in at `Order.ConfirmPayment`, which moves the order to `Confirmed`, and it must refund a payment that arrives after the order has expired or been cancelled. Until payments are built, no order can get past `AwaitingPayment`. Sellers see the customer's phone number and address only after confirmation.
 
 ## Admin permissions
 
