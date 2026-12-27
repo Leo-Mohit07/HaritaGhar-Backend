@@ -56,6 +56,7 @@ internal sealed class SubmitPartnerDocumentCommandValidator : AbstractValidator<
 
 internal sealed class MyPartnerProfileHandlers(
     IPartnerRepository partnerRepository,
+    IKycRequirementRepository kycRequirementRepository,
     ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
@@ -66,7 +67,7 @@ internal sealed class MyPartnerProfileHandlers(
     public async Task<Result<PartnerProfileResponse>> Handle(GetMyPartnerProfileQuery query, CancellationToken cancellationToken)
     {
         var partner = await partnerRepository.GetByUserIdAsync(currentUser.UserId, cancellationToken);
-        return partner is null ? PartnerErrors.NotFound : PartnerProfileResponse.From(partner);
+        return partner is null ? PartnerErrors.NotFound : PartnerProfileResponse.From(partner, await kycRequirementRepository.GetPolicyAsync(cancellationToken));
     }
 
     public async Task<Result<PartnerProfileResponse>> Handle(UpdatePartnerProfileCommand command, CancellationToken cancellationToken)
@@ -100,7 +101,7 @@ internal sealed class MyPartnerProfileHandlers(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return PartnerProfileResponse.From(partner);
+        return PartnerProfileResponse.From(partner, await kycRequirementRepository.GetPolicyAsync(cancellationToken));
     }
 
     public async Task<Result<PartnerDocumentResponse>> Handle(SubmitPartnerDocumentCommand command, CancellationToken cancellationToken)

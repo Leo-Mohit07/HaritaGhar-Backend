@@ -53,5 +53,5 @@ public sealed class TaxRuleTests
 
     [Fact]
     public void Rate_above_the_highest_gst_slab_is_rejected() =>
-        TaxRule.Create("Bad", null, 3000, TaxTreatment.Exclusive, TaxAppliesTo.Goods, Now).IsFailure.ShouldBeTrue();
+        TaxRule.Create("Bad", null, 4_100, TaxTreatment.Exclusive, TaxAppliesTo.Goods, Now).IsFailure.ShouldBeTrue();
 }

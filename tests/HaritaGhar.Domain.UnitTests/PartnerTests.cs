@@ -13,7 +13,7 @@ public sealed class PartnerTests
 
     private static void ApproveAllRequired(Partner partner)
     {
-        foreach (var type in Partner.RequiredDocuments)
+        foreach (var type in KycPolicy.StandardDocuments)
         {
             var document = partner.SubmitDocument(type, $"https://files.example.com/{type}.jpg", Now).Value;
             partner.ApproveDocument(document.Id, Admin, Now);
@@ -30,7 +30,7 @@ public sealed class PartnerTests
     {
         var partner = NewPartner();
 
-        partner.Activate(Admin, Now).Error.ShouldBe(PartnerErrors.KycIncomplete);
+        partner.Activate(Admin, KycPolicy.Standard, Now).Error.ShouldBe(PartnerErrors.KycIncomplete);
         partner.Status.ShouldBe(PartnerStatus.PendingVerification);
     }
 
@@ -40,7 +40,7 @@ public sealed class PartnerTests
         var partner = NewPartner();
         ApproveAllRequired(partner);
 
-        partner.Activate(Admin, Now).IsSuccess.ShouldBeTrue();
+        partner.Activate(Admin, KycPolicy.Standard, Now).IsSuccess.ShouldBeTrue();
         partner.Status.ShouldBe(PartnerStatus.Active);
         partner.DomainEvents.OfType<PartnerActivatedDomainEvent>().ShouldHaveSingleItem();
     }
@@ -54,7 +54,7 @@ public sealed class PartnerTests
         var reupload = partner.SubmitDocument(DocumentType.Pan, "https://files.example.com/pan-2.jpg", Now.AddDays(1)).Value;
         partner.RejectDocument(reupload.Id, "Blurry photo", Admin, Now.AddDays(1));
 
-        partner.IsKycComplete.ShouldBeFalse();
+        partner.IsKycComplete(KycPolicy.Standard).ShouldBeFalse();
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class PartnerTests
         var partner = NewPartner();
         partner.Suspend("Complaint", Now);
 
-        partner.Reinstate(Now).IsSuccess.ShouldBeTrue();
+        partner.Reinstate(KycPolicy.Standard, Now).IsSuccess.ShouldBeTrue();
         partner.Status.ShouldBe(PartnerStatus.PendingVerification);
     }
 }

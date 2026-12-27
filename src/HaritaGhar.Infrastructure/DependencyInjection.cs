@@ -1,26 +1,38 @@
 using FluentValidation;
 using HaritaGhar.Application.Abstractions.Authentication;
 using HaritaGhar.Application.Abstractions.Notifications;
+using HaritaGhar.Application.Abstractions.Payments;
 using HaritaGhar.Application.Abstractions.Persistence;
 using HaritaGhar.Application.Locations;
+using HaritaGhar.Application.Marketplace;
 using HaritaGhar.Application.Partners;
+using HaritaGhar.Application.Payments;
 using HaritaGhar.Domain.Authorization;
+using HaritaGhar.Domain.Commissions;
 using HaritaGhar.Domain.Customers;
 using HaritaGhar.Domain.Locations;
+using HaritaGhar.Domain.Marketplace;
+using HaritaGhar.Domain.MasterData;
 using HaritaGhar.Domain.Partners;
+using HaritaGhar.Domain.Payments;
 using HaritaGhar.Domain.Taxes;
 using HaritaGhar.Domain.Users;
 using HaritaGhar.Infrastructure.Authentication;
+using HaritaGhar.Infrastructure.Messaging;
 using HaritaGhar.Infrastructure.Notifications;
+using HaritaGhar.Infrastructure.Payments;
 using HaritaGhar.Infrastructure.Persistence;
 using HaritaGhar.Infrastructure.Persistence.Interceptors;
+using HaritaGhar.Infrastructure.Persistence.Outbox;
 using HaritaGhar.Infrastructure.Persistence.Queries;
 using HaritaGhar.Infrastructure.Persistence.Repositories;
 using HaritaGhar.Infrastructure.Persistence.Seeding;
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -32,9 +44,11 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddPersistence(configuration);
+        services.AddPayments(configuration);
         services.AddAuthenticationServices(configuration);
         services.AddNotifications(configuration);
         services.AddCaching(configuration);
+        services.AddMessaging(configuration);
 
         return services;
     }
@@ -96,8 +110,16 @@ public static class DependencyInjection
         services.AddScoped<ILocationRepository, LocationRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<ITaxRuleRepository, TaxRuleRepository>();
+        services.AddScoped<IMasterItemRepository, MasterItemRepository>();
+        services.AddScoped<IKycRequirementRepository, KycRequirementRepository>();
+        services.AddScoped<ICommissionRateRepository, CommissionRateRepository>();
         services.AddScoped<IPartnerQueries, PartnerQueries>();
         services.AddScoped<ILocationQueries, LocationQueries>();
+        services.AddScoped<IPlantListingRepository, PlantListingRepository>();
+        services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IPlantQueries, PlantQueries>();
+        services.AddScoped<IOrderQueries, OrderQueries>();
+        services.AddHostedService<BackgroundJobs.UnpaidOrderExpiryJob>();
 
         services.Configure<InitialAdminOptions>(configuration.GetSection(InitialAdminOptions.SectionName));
         services.AddScoped<InitialAdminSeeder>();
@@ -136,6 +158,51 @@ public static class DependencyInjection
         return services;
     }
 
+    private static IServiceCollection AddMessaging(this IServiceCollection services, IConfiguration configuration)
+    {
+        var rabbitMqSection = configuration.GetSection(RabbitMqOptions.SectionName);
+        services.AddValidatedOptions<RabbitMqOptions, RabbitMqOptionsValidator>(rabbitMqSection);
+        services.AddValidatedOptions<OutboxOptions, OutboxOptionsValidator>(configuration.GetSection(OutboxOptions.SectionName));
+        services.AddHostedService<OutboxPublisherService>();
+
+        if (rabbitMqSection.Get<RabbitMqOptions>() is not { IsConfigured: true })
+        {
+            return services;
+        }
+
+        services.AddScoped<OutboxProcessor>();
+
+        services.AddMassTransit(bus =>
+        {
+            // On by default, it reports usage data to the MassTransit vendor.
+            bus.DisableUsageTelemetry();
+
+            // The outbox absorbs a RabbitMQ outage, so the worst we report is Degraded (still HTTP 200).
+            // Unhealthy would make the load balancer take down an API that can still serve every request.
+            bus.ConfigureHealthCheckOptions(health => health.MinimalFailureStatus = HealthStatus.Degraded);
+
+            bus.UsingRabbitMq((context, rabbitMq) =>
+            {
+                var options = context.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
+
+                rabbitMq.Host(options.Host, options.Port, options.VirtualHost, host =>
+                {
+                    host.Username(options.Username);
+                    host.Password(options.Password);
+
+                    if (options.UseTls)
+                    {
+                        host.UseSsl(ssl => ssl.ServerName = options.Host);
+                    }
+                });
+
+                rabbitMq.ConfigureEndpoints(context);
+            });
+        });
+
+        return services;
+    }
+
     // HybridCache keeps a fast in-process copy and, when Redis is configured, a shared copy so every API
     // instance sees the same entries and tag invalidations. It replaces ZigoNow's hand-written Redis cache
     // and distributed lock: stampede protection is built in, and without Redis it still works in memory.
@@ -159,6 +226,21 @@ public static class DependencyInjection
                 LocalCacheExpiration = TimeSpan.FromMinutes(5)
             };
         });
+
+        return services;
+    }
+
+    private static IServiceCollection AddPayments(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddValidatedOptions<RazorpayOptions, RazorpayOptionsValidator>(configuration.GetSection(RazorpayOptions.SectionName));
+
+        // A customer is waiting on some of these calls. A timeout is never treated as a failed payment.
+        services.AddHttpClient<IPaymentGateway, RazorpayGateway>(client => client.Timeout = TimeSpan.FromSeconds(10));
+
+        services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<IRefundRepository, RefundRepository>();
+        services.AddScoped<IPaymentQueries, PaymentQueries>();
+        services.AddHostedService<BackgroundJobs.PaymentFollowUpJob>();
 
         return services;
     }

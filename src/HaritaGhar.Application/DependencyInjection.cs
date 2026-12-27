@@ -1,6 +1,7 @@
 using FluentValidation;
 using HaritaGhar.Application.Abstractions.Behaviors;
 using HaritaGhar.Application.Authorization;
+using HaritaGhar.Application.Payments;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HaritaGhar.Application;
@@ -27,6 +28,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
 
         services.AddScoped<IPermissionProvider, PermissionProvider>();
+        services.AddScoped<PaymentSettler>();
 
         return services;
     }

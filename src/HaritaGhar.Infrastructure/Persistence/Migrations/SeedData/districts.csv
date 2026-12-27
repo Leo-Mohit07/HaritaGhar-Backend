@@ -1,0 +1,792 @@
+lgd_code,state_code,name
+1,JK,Anantnag
+2,JK,Budgam
+3,JK,Baramulla
+4,JK,Doda
+5,JK,Jammu
+6,LA,Kargil
+7,JK,Kathua
+8,JK,Kupwara
+9,LA,Leh
+10,JK,Poonch
+11,JK,Pulwama
+12,JK,Rajouri
+13,JK,Srinagar
+14,JK,Udhampur
+15,HP,Bilaspur
+16,HP,Chamba
+17,HP,Hamirpur
+18,HP,Kangra
+19,HP,Kinnaur
+20,HP,Kullu
+21,HP,Lahaul and Spiti
+22,HP,Mandi
+23,HP,Shimla
+24,HP,Sirmaur
+25,HP,Solan
+26,HP,Una
+27,PB,Amritsar
+28,PB,Bathinda
+29,PB,Faridkot
+30,PB,Fatehgarh Sahib
+31,PB,Ferozepur
+32,PB,Gurdaspur
+33,PB,Hoshiarpur
+34,PB,Jalandhar
+35,PB,Kapurthala
+36,PB,Ludhiana
+37,PB,Mansa
+38,PB,Moga
+39,PB,Sri Muktsar Sahib
+40,PB,Shahid Bhagat Singh Nagar
+41,PB,Patiala
+42,PB,Rupnagar
+43,PB,Sangrur
+44,CH,Chandigarh
+45,UK,Almora
+46,UK,Bageshwar
+47,UK,Chamoli
+48,UK,Champawat
+49,UK,Dehradun
+50,UK,Haridwar
+51,UK,Nainital
+52,UK,Pauri Garhwal
+53,UK,Pithoragarh
+54,UK,Rudraprayag
+55,UK,Tehri Garhwal
+56,UK,Udham Singh Nagar
+57,UK,Uttarkashi
+58,HR,Ambala
+59,HR,Bhiwani
+60,HR,Faridabad
+61,HR,Fatehabad
+62,HR,Gurugram
+63,HR,Hisar
+64,HR,Jhajjar
+65,HR,Jind
+66,HR,Kaithal
+67,HR,Karnal
+68,HR,Kurukshetra
+69,HR,Mahendragarh
+70,HR,Panchkula
+71,HR,Panipat
+72,HR,Rewari
+73,HR,Rohtak
+74,HR,Sirsa
+75,HR,Sonipat
+76,HR,Yamunanagar
+77,DL,Central Delhi
+78,DL,East Delhi
+79,DL,New Delhi
+80,DL,North Delhi
+81,DL,North East Delhi
+82,DL,North West Delhi
+83,DL,South Delhi
+84,DL,South West Delhi
+85,DL,West Delhi
+86,RJ,Ajmer
+87,RJ,Alwar
+88,RJ,Banswara
+89,RJ,Baran
+90,RJ,Barmer
+91,RJ,Bharatpur
+92,RJ,Bhilwara
+93,RJ,Bikaner
+94,RJ,Bundi
+95,RJ,Chittorgarh
+96,RJ,Churu
+97,RJ,Dausa
+98,RJ,Dholpur
+99,RJ,Dungarpur
+100,RJ,Ganganagar
+101,RJ,Hanumangarh
+102,RJ,Jaipur
+103,RJ,Jaisalmer
+104,RJ,Jalore
+105,RJ,Jhalawar
+106,RJ,Jhunjhunu
+107,RJ,Jodhpur
+108,RJ,Karauli
+109,RJ,Kota
+110,RJ,Nagaur
+111,RJ,Pali
+112,RJ,Rajsamand
+113,RJ,Sawai Madhopur
+114,RJ,Sikar
+115,RJ,Sirohi
+116,RJ,Tonk
+117,RJ,Udaipur
+118,UP,Agra
+119,UP,Aligarh
+120,UP,Prayagraj
+121,UP,Ambedkar Nagar
+122,UP,Auraiya
+123,UP,Azamgarh
+124,UP,Baghpat
+125,UP,Bahraich
+126,UP,Ballia
+127,UP,Balrampur
+128,UP,Banda
+129,UP,Bara Banki
+130,UP,Bareilly
+131,UP,Basti
+132,UP,Bijnor
+133,UP,Budaun
+134,UP,Bulandshahr
+135,UP,Chandauli
+136,UP,Chitrakoot
+137,UP,Deoria
+138,UP,Etah
+139,UP,Etawah
+140,UP,Ayodhya
+141,UP,Farrukhabad
+142,UP,Fatehpur
+143,UP,Firozabad
+144,UP,Gautam Buddha Nagar
+145,UP,Ghaziabad
+146,UP,Ghazipur
+147,UP,Gonda
+148,UP,Gorakhpur
+149,UP,Hamirpur
+150,UP,Hardoi
+151,UP,Jalaun
+152,UP,Jaunpur
+153,UP,Jhansi
+154,UP,Amroha
+155,UP,Kannauj
+156,UP,Kanpur Dehat
+157,UP,Kanpur Nagar
+158,UP,Kaushambi
+159,UP,Kheri
+160,UP,Kushinagar
+161,UP,Lalitpur
+162,UP,Lucknow
+163,UP,Hathras
+164,UP,Mahrajganj
+165,UP,Mahoba
+166,UP,Mainpuri
+167,UP,Mathura
+168,UP,Mau
+169,UP,Meerut
+170,UP,Mirzapur
+171,UP,Moradabad
+172,UP,Muzaffarnagar
+173,UP,Pilibhit
+174,UP,Pratapgarh
+175,UP,Rae Bareli
+176,UP,Rampur
+177,UP,Saharanpur
+178,UP,Sant Kabir Nagar
+179,UP,Sant Ravidas Nagar
+180,UP,Shahjahanpur
+181,UP,Shrawasti
+182,UP,Siddharthnagar
+183,UP,Sitapur
+184,UP,Sonbhadra
+185,UP,Sultanpur
+186,UP,Unnao
+187,UP,Varanasi
+188,BR,Araria
+189,BR,Aurangabad
+190,BR,Banka
+191,BR,Begusarai
+192,BR,Bhagalpur
+193,BR,Bhojpur
+194,BR,Buxar
+195,BR,Darbhanga
+196,BR,Gaya Ji
+197,BR,Gopalganj
+198,BR,Jamui
+199,BR,Jehanabad
+200,BR,Kaimur (Bhabua)
+201,BR,Katihar
+202,BR,Khagaria
+203,BR,Kishanganj
+204,BR,Lakhisarai
+205,BR,Madhepura
+206,BR,Madhubani
+207,BR,Munger
+208,BR,Muzaffarpur
+209,BR,Nalanda
+210,BR,Nawada
+211,BR,Pashchim Champaran
+212,BR,Patna
+213,BR,Purbi Champaran
+214,BR,Purnia
+215,BR,Rohtas
+216,BR,Saharsa
+217,BR,Samastipur
+218,BR,Saran
+219,BR,Sheikhpura
+220,BR,Sheohar
+221,BR,Sitamarhi
+222,BR,Siwan
+223,BR,Supaul
+224,BR,Vaishali
+225,SK,Gangtok
+226,SK,Mangan
+227,SK,Namchi
+228,SK,Gyalshing
+229,AR,Changlang
+230,AR,Dibang Valley
+231,AR,East Kameng
+232,AR,East Siang
+233,AR,Kurung Kumey
+234,AR,Lohit
+235,AR,Lower Dibang Valley
+236,AR,Lower Subansiri
+237,AR,Papum Pare
+238,AR,Tawang
+239,AR,Tirap
+240,AR,Upper Siang
+241,AR,Upper Subansiri
+242,AR,West Kameng
+243,AR,West Siang
+244,NL,Dimapur
+245,NL,Kohima
+246,NL,Mokokchung
+247,NL,Mon
+248,NL,Phek
+249,NL,Tuensang
+250,NL,Wokha
+251,NL,Zunheboto
+252,MN,Bishnupur
+253,MN,Chandel
+254,MN,Churachandpur
+255,MN,Imphal East
+256,MN,Imphal West
+257,MN,Senapati
+258,MN,Tamenglong
+259,MN,Thoubal
+260,MN,Ukhrul
+261,MZ,Aizawl
+262,MZ,Champhai
+263,MZ,Kolasib
+264,MZ,Lawngtlai
+265,MZ,Lunglei
+266,MZ,Mamit
+267,MZ,Siaha
+268,MZ,Serchhip
+269,TR,Dhalai
+270,TR,North Tripura
+271,TR,South Tripura
+272,TR,West Tripura
+273,ML,East Garo Hills
+274,ML,East Khasi Hills
+275,ML,West Jaintia Hills
+276,ML,Ri Bhoi
+277,ML,South Garo Hills
+278,ML,West Garo Hills
+279,ML,West Khasi Hills
+280,AS,Barpeta
+281,AS,Bongaigaon
+282,AS,Cachar
+283,AS,Darrang
+284,AS,Dhemaji
+285,AS,Dhubri
+286,AS,Dibrugarh
+287,AS,Goalpara
+288,AS,Golaghat
+289,AS,Hailakandi
+290,AS,Jorhat
+291,AS,Kamrup
+292,AS,Karbi Anglong
+293,AS,Sribhumi
+294,AS,Kokrajhar
+295,AS,Lakhimpur
+296,AS,Marigaon
+297,AS,Nagaon
+298,AS,Nalbari
+299,AS,Dima Hasao
+300,AS,Sivasagar
+301,AS,Sonitpur
+302,AS,Tinsukia
+303,WB,North 24 Parganas
+304,WB,South 24 Parganas
+305,WB,Bankura
+306,WB,Purba Bardhaman
+307,WB,Birbhum
+308,WB,Cooch Behar
+309,WB,Darjeeling
+310,WB,Dakshin Dinajpur
+311,WB,Uttar Dinajpur
+312,WB,Hooghly
+313,WB,Howrah
+314,WB,Jalpaiguri
+315,WB,Kolkata
+316,WB,Malda
+317,WB,Purba Medinipur
+318,WB,Paschim Medinipur
+319,WB,Murshidabad
+320,WB,Nadia
+321,WB,Purulia
+322,JH,Bokaro
+323,JH,Chatra
+324,JH,Deoghar
+325,JH,Dhanbad
+326,JH,Dumka
+327,JH,East Singhbhum
+328,JH,Garhwa
+329,JH,Giridih
+330,JH,Godda
+331,JH,Gumla
+332,JH,Hazaribagh
+333,JH,Jamtara
+334,JH,Koderma
+335,JH,Latehar
+336,JH,Lohardaga
+337,JH,Pakur
+338,JH,Palamu
+339,JH,Ranchi
+340,JH,Sahebganj
+341,JH,Saraikela Kharsawan
+342,JH,Simdega
+343,JH,West Singhbhum
+344,OD,Anugola
+345,OD,Balangir
+346,OD,Baleshwar
+347,OD,Baragada
+348,OD,Bhadrak
+349,OD,Boudh
+350,OD,Kataka
+351,OD,Debagada
+352,OD,Dhenkanal
+353,OD,Gajapati
+354,OD,Ganjam
+355,OD,Jagatsinghapur
+356,OD,Jajpur
+357,OD,Jharsuguda
+358,OD,Kalahandi
+359,OD,Kandhamala
+360,OD,Kendrapada
+361,OD,Kendujhar
+362,OD,Khordha
+363,OD,Koraput
+364,OD,Malkangiri
+365,OD,Mayurbhanj
+366,OD,Nabarangpur
+367,OD,Nayagada
+368,OD,Nuapada
+369,OD,Puri
+370,OD,Rayagada
+371,OD,Sambalpur
+372,OD,Subarnapur
+373,OD,Sundaragada
+374,CG,Bastar
+375,CG,Bilaspur
+376,CG,Dakshin Bastar Dantewada
+377,CG,Dhamtari
+378,CG,Durg
+379,CG,Janjgir-Champa
+380,CG,Jashpur
+381,CG,Uttar Bastar Kanker
+382,CG,Kabeerdham
+383,CG,Korba
+384,CG,Korea
+385,CG,Mahasamund
+386,CG,Raigarh
+387,CG,Raipur
+388,CG,Rajnandgaon
+389,CG,Surguja
+390,MP,Anuppur
+391,MP,Ashoknagar
+392,MP,Balaghat
+393,MP,Barwani
+394,MP,Betul
+395,MP,Bhind
+396,MP,Bhopal
+397,MP,Burhanpur
+398,MP,Chhatarpur
+399,MP,Chhindwara
+400,MP,Damoh
+401,MP,Datia
+402,MP,Dewas
+403,MP,Dhar
+404,MP,Dindori
+405,MP,Khandwa (East Nimar)
+406,MP,Guna
+407,MP,Gwalior
+408,MP,Harda
+409,MP,Narmadapuram
+410,MP,Indore
+411,MP,Jabalpur
+412,MP,Jhabua
+413,MP,Katni
+414,MP,Khargone (West Nimar)
+415,MP,Mandla
+416,MP,Mandsaur
+417,MP,Morena
+418,MP,Narsimhapur
+419,MP,Neemuch
+420,MP,Panna
+421,MP,Raisen
+422,MP,Rajgarh
+423,MP,Ratlam
+424,MP,Rewa
+425,MP,Sagar
+426,MP,Satna
+427,MP,Sehore
+428,MP,Seoni
+429,MP,Shahdol
+430,MP,Shajapur
+431,MP,Sheopur
+432,MP,Shivpuri
+433,MP,Sidhi
+434,MP,Tikamgarh
+435,MP,Ujjain
+436,MP,Umaria
+437,MP,Vidisha
+438,GJ,Ahmedabad
+439,GJ,Amreli
+440,GJ,Anand
+441,GJ,Banas Kantha
+442,GJ,Bharuch
+443,GJ,Bhavnagar
+444,GJ,Dangs
+445,GJ,Dahod
+446,GJ,Gandhinagar
+447,GJ,Jamnagar
+448,GJ,Junagadh
+449,GJ,Kachchh
+450,GJ,Kheda
+451,GJ,Mahesana
+452,GJ,Narmada
+453,GJ,Navsari
+454,GJ,Panch Mahals
+455,GJ,Patan
+456,GJ,Porbandar
+457,GJ,Rajkot
+458,GJ,Sabar Kantha
+459,GJ,Surat
+460,GJ,Surendranagar
+461,GJ,Vadodara
+462,GJ,Valsad
+463,DD,Daman
+464,DD,Diu
+465,DD,Dadra and Nagar Haveli
+466,MH,Ahilyanagar
+467,MH,Akola
+468,MH,Amravati
+469,MH,Chhatrapati Sambhajinagar
+470,MH,Beed
+471,MH,Bhandara
+472,MH,Buldhana
+473,MH,Chandrapur
+474,MH,Dhule
+475,MH,Gadchiroli
+476,MH,Gondia
+477,MH,Hingoli
+478,MH,Jalgaon
+479,MH,Jalna
+480,MH,Kolhapur
+481,MH,Latur
+482,MH,Mumbai City
+483,MH,Mumbai Suburban
+484,MH,Nagpur
+485,MH,Nanded
+486,MH,Nandurbar
+487,MH,Nashik
+488,MH,Dharashiv
+489,MH,Parbhani
+490,MH,Pune
+491,MH,Raigad
+492,MH,Ratnagiri
+493,MH,Sangli
+494,MH,Satara
+495,MH,Sindhudurg
+496,MH,Solapur
+497,MH,Thane
+498,MH,Wardha
+499,MH,Washim
+500,MH,Yavatmal
+501,TG,Adilabad
+502,AP,Ananthapuramu
+503,AP,Chittoor
+504,AP,Y.S.R. Kadapa
+505,AP,East Godavari
+506,AP,Guntur
+507,TG,Hyderabad
+508,TG,Karimnagar
+509,TG,Khammam
+510,AP,Krishna
+511,AP,Kurnool
+512,TG,Mahabubnagar
+513,TG,Medak
+514,TG,Nalgonda
+515,AP,Sri Potti Sriramulu Nellore
+516,TG,Nizamabad
+517,AP,Prakasam
+518,TG,Ranga Reddy
+519,AP,Srikakulam
+520,AP,Visakhapatnam
+521,AP,Vizianagaram
+522,TG,Warangal
+523,AP,West Godavari
+524,KA,Bagalkote
+525,KA,Bengaluru Urban
+526,KA,Bengaluru Rural
+527,KA,Belagavi
+528,KA,Ballari
+529,KA,Bidar
+530,KA,Vijayapura
+531,KA,Chamarajanagar
+532,KA,Chikkamagaluru
+533,KA,Chitradurga
+534,KA,Dakshina Kannada
+535,KA,Davanagere
+536,KA,Dharwad
+537,KA,Gadag
+538,KA,Kalaburagi
+539,KA,Hassan
+540,KA,Haveri
+541,KA,Kodagu
+542,KA,Kolar
+543,KA,Koppal
+544,KA,Mandya
+545,KA,Mysuru
+546,KA,Raichur
+547,KA,Shivamogga
+548,KA,Tumakuru
+549,KA,Udupi
+550,KA,Uttara Kannada
+551,GA,North Goa
+552,GA,South Goa
+553,LD,Lakshadweep
+554,KL,Alappuzha
+555,KL,Ernakulam
+556,KL,Idukki
+557,KL,Kannur
+558,KL,Kasaragod
+559,KL,Kollam
+560,KL,Kottayam
+561,KL,Kozhikode
+562,KL,Malappuram
+563,KL,Palakkad
+564,KL,Pathanamthitta
+565,KL,Thiruvananthapuram
+566,KL,Thrissur
+567,KL,Wayanad
+568,TN,Chennai
+569,TN,Coimbatore
+570,TN,Cuddalore
+571,TN,Dharmapuri
+572,TN,Dindigul
+573,TN,Erode
+574,TN,Kancheepuram
+575,TN,Kanniyakumari
+576,TN,Karur
+577,TN,Krishnagiri
+578,TN,Madurai
+579,TN,Nagapattinam
+580,TN,Namakkal
+581,TN,Perambalur
+582,TN,Pudukkottai
+583,TN,Ramanathapuram
+584,TN,Salem
+585,TN,Sivaganga
+586,TN,Thanjavur
+587,TN,The Nilgiris
+588,TN,Theni
+589,TN,Thiruvallur
+590,TN,Thiruvarur
+591,TN,Tiruchirappalli
+592,TN,Tirunelveli
+593,TN,Tiruvannamalai
+594,TN,Thoothukkudi
+595,TN,Vellore
+596,TN,Viluppuram
+597,TN,Virudhunagar
+598,PY,Karaikal
+599,PY,Mahe
+600,PY,Puducherry
+601,PY,Yanam
+602,AN,South Andamans
+603,AN,Nicobars
+604,HR,Nuh
+605,PB,Barnala
+606,JH,Khunti
+607,JH,Ramgarh
+608,PB,Sahibzada Ajit Singh Nagar
+609,PB,Tarn Taran
+610,TN,Ariyalur
+611,BR,Arwal
+612,AS,Chirang
+613,NL,Peren
+614,NL,Kiphire
+615,NL,Longleng
+616,AS,Baksa
+617,AS,Udalguri
+618,AS,Kamrup Metro
+619,HR,Palwal
+620,JK,Kishtwar
+621,JK,Ramban
+622,JK,Kulgam
+623,JK,Bandipora
+624,JK,Samba
+625,JK,Shopian
+626,JK,Ganderbal
+627,JK,Reasi
+628,AR,Anjaw
+629,RJ,Pratapgarh
+630,KA,Chikkaballapura
+631,KA,Bengaluru South
+632,AN,North and Middle Andaman
+633,UP,Kasganj
+634,TN,Tiruppur
+635,KA,Yadgir
+636,CG,Bijapur
+637,CG,Narayanpur
+638,MP,Singrauli
+639,MP,Alirajpur
+640,UP,Amethi
+641,GJ,Tapi
+642,CG,Sukma
+643,CG,Kondagaon
+644,CG,Balodabazar-Bhatapara
+645,CG,Gariyaband
+646,CG,Balod
+647,CG,Mungeli
+648,CG,Surajpur
+649,CG,Balrampur-Ramanujganj
+650,CG,Bemetara
+651,PB,Fazilka
+652,TR,Khowai
+653,TR,Sepahijala
+654,TR,Gomati
+655,TR,Unakoti
+656,ML,North Garo Hills
+657,ML,East Jaintia Hills
+658,ML,South West Khasi Hills
+659,UP,Sambhal
+660,UP,Shamli
+661,UP,Hapur
+662,PB,Pathankot
+663,ML,South West Garo Hills
+664,WB,Alipurduar
+665,MH,Palghar
+666,AR,Longding
+667,MP,Agar-Malwa
+668,GJ,Chhotaudepur
+669,GJ,Mahisagar
+670,DL,South East Delhi
+672,GJ,Arvalli
+673,GJ,Morbi
+674,GJ,Devbhumi Dwarka
+675,GJ,Gir Somnath
+676,GJ,Botad
+677,AR,Kra Daadi
+678,AR,Namsai
+679,AR,Siang
+680,TG,Nirmal
+681,TG,Jagitial
+682,TG,Peddapalli
+683,TG,Rajanna Sircilla
+684,TG,Mancherial
+685,TG,Kamareddy
+686,TG,Hanumakonda
+687,TG,Jayashankar Bhupalapally
+688,TG,Mahabubabad
+689,TG,Jangoan
+690,TG,Bhadradri Kothagudem
+691,TG,Sangareddy
+692,TG,Siddipet
+693,TG,Wanaparthy
+694,TG,Nagarkurnool
+695,TG,Jogulamba Gadwal
+696,TG,Suryapet
+697,TG,Yadadri Bhuvanagiri
+698,TG,Vikarabad
+699,TG,Kumuram Bheem Asifabad
+700,TG,Medchal Malkajgiri
+701,HR,Charkhi Dadri
+702,WB,Kalimpong
+703,WB,Jhargram
+704,WB,Paschim Bardhaman
+705,AS,Biswanath
+706,AS,Majuli
+707,AS,South Salmara Mancachar
+708,AS,Charaideo
+709,AS,Hojai
+710,AS,West Karbi Anglong
+711,MN,Kakching
+712,MN,Kangpokpi
+713,MN,Jiribam
+714,MN,Noney
+715,MN,Pherzawl
+716,MN,Tengnoupal
+717,MN,Kamjong
+718,AR,Kamle
+719,AR,Lower Siang
+720,TG,Mulugu
+721,TG,Narayanpet
+722,MP,Niwari
+723,AR,Pakke Kessang
+724,AR,Leparada
+725,AR,Shi Yomi
+726,MZ,Hnahthial
+727,MZ,Saitual
+728,MZ,Khawzawl
+729,TN,Kallakurichi
+730,TN,Chengalpattu
+731,TN,Ranipet
+732,TN,Tirupathur
+733,TN,Tenkasi
+734,CG,Gaurela-Pendra-Marwahi
+735,TN,Mayiladuthurai
+736,NL,Noklak
+737,PB,Malerkotla
+738,KA,Vijayanagara
+739,AS,Bajali
+740,ML,Eastern West Khasi Hills
+741,SK,Pakyong
+742,SK,Soreng
+743,AP,Parvathipuram Manyam
+744,AP,Anakapalli
+745,AP,Alluri Sitharama Raju
+746,AP,Kakinada
+747,AP,Dr. B.R. Ambedkar Konaseema
+748,AP,Eluru
+749,AP,NTR
+750,AP,Bapatla
+751,AP,Palnadu
+752,AP,Tirupati
+753,AP,Annamayya
+754,AP,Sri Sathya Sai
+755,AP,Nandyal
+756,AS,Tamulpur
+757,NL,Tseminyu
+758,NL,Chumoukedima
+759,CG,Khairagarh-Chhuikhadan-Gandai
+760,CG,Manendragarh-Chirmiri-Bharatpur
+761,CG,Mohla-Manpur-Ambagarh Chouki
+762,CG,Sakti
+763,CG,Sarangarh-Bilaigarh
+764,NL,Niuland
+765,NL,Shamator
+766,MP,Mauganj
+767,RJ,Deeg
+768,RJ,Didwana-Kuchaman
+770,RJ,Khairthal-Tijara
+772,RJ,Phalodi
+774,RJ,Beawar
+775,RJ,Balotra
+777,RJ,Salumbar
+782,RJ,Kotputli-Behror
+784,MP,Maihar
+785,MP,Pandhurna
+786,AR,Keyi Panyor
+787,AR,Bichom
+788,NL,Meluri
+789,GJ,Vav-Tharad
+790,AP,Markapuram
+791,AP,Polavaram
+792,HR,Hansi
+793,GA,Kushavati
+794,DL,Outer North Delhi
+795,DL,Old Delhi
+796,DL,Central North Delhi
+797,LA,Sham
+798,LA,Changthang
+799,LA,Nubra
+800,LA,Zanskar
+801,LA,Drass

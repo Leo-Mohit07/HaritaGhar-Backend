@@ -10,7 +10,10 @@ public enum ErrorType
     Conflict = 3,
     Unauthorized = 4,
     Forbidden = 5,
-    TooManyRequests = 6
+    TooManyRequests = 6,
+
+    // A service we depend on is down or not set up. Trying again later may work.
+    Unavailable = 7
 }
 
 // Expected business failures are returned as values instead of thrown, so callers are forced to
@@ -35,6 +38,8 @@ public record Error(string Code, string Description, ErrorType Type = ErrorType.
     public static Error Forbidden(string code, string description) => new(code, description, ErrorType.Forbidden);
 
     public static Error TooManyRequests(string code, string description) => new(code, description, ErrorType.TooManyRequests);
+
+    public static Error Unavailable(string code, string description) => new(code, description, ErrorType.Unavailable);
 
     public override string ToString() => $"{Code}: {Description}";
 }

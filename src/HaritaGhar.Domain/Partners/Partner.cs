@@ -11,11 +11,6 @@ public sealed class Partner : AggregateRoot
     public const int BusinessNameMaxLength = 150;
     public const int DescriptionMaxLength = 1000;
 
-    // These are what an admin must see before money can flow to the partner. Business specific papers
-    // such as a nursery licence are accepted but not mandatory for activation.
-    public static readonly IReadOnlyCollection<DocumentType> RequiredDocuments =
-        [DocumentType.Aadhaar, DocumentType.Pan, DocumentType.BankAccount, DocumentType.Selfie];
-
     // Two blocks a day (morning and evening) across a week is plenty; the cap stops a buggy client from
     // writing thousands of entries into the JSON column.
     public const int MaxWorkingHourBlocks = 21;
@@ -77,10 +72,21 @@ public sealed class Partner : AggregateRoot
 
     // A document type counts as done when its most recent submission is approved, so a later rejected
     // re-upload correctly pulls the partner back out of "verified".
-    public bool IsKycComplete => RequiredDocuments.All(type =>
+    public bool IsKycComplete(KycPolicy policy) => policy.RequiredFor(Capabilities).All(type =>
         _documents.Where(d => d.DocumentType == type)
             .OrderByDescending(d => d.SubmittedAtUtc)
             .FirstOrDefault()?.Status == DocumentStatus.Approved);
+
+    // What customers see: the nursery's name when there is one, otherwise the person's.
+    public string DisplayName => string.IsNullOrWhiteSpace(BusinessName) ? FullName : BusinessName;
+
+    // City decides the GST split, location and radius decide who can order, so plants cannot be sold
+    // until all three are known.
+    private bool HasDeliveryArea => BaseLocation is not null && ServiceRadiusKm is not null && CityId is not null;
+
+    // PlantQueries.OpenSellers repeats this rule in SQL for browsing; change both together.
+    public bool IsTakingPlantOrders =>
+        Status == PartnerStatus.Active && IsAcceptingWork && Capabilities.HasFlag(PartnerCapabilities.PlantSeller) && HasDeliveryArea;
 
     public static Result<Partner> Register(Guid userId, PhoneNumber phoneNumber, string fullName, PartnerCapabilities capabilities, DateTime nowUtc)
     {
@@ -185,14 +191,14 @@ public sealed class Partner : AggregateRoot
 
     // Activation is an explicit admin decision on top of complete KYC, so the platform can still hold
     // back a partner whose papers are fine but whose listings need a look first.
-    public Result Activate(Guid activatedBy, DateTime nowUtc)
+    public Result Activate(Guid activatedBy, KycPolicy policy, DateTime nowUtc)
     {
         if (Status == PartnerStatus.Active)
         {
             return Result.Success();
         }
 
-        if (!IsKycComplete)
+        if (!IsKycComplete(policy))
         {
             return PartnerErrors.KycIncomplete;
         }
@@ -202,6 +208,38 @@ public sealed class Partner : AggregateRoot
         RaiseDomainEvent(new PartnerActivatedDomainEvent(Id, activatedBy));
         return Result.Success();
     }
+
+    // Drafting is open to unverified sellers so they can prepare their shop while KYC is under review.
+    public Result EnsureCanListPlants()
+    {
+        if (Status == PartnerStatus.Suspended)
+        {
+            return PartnerErrors.Suspended;
+        }
+
+        return Capabilities.HasFlag(PartnerCapabilities.PlantSeller) ? Result.Success() : PartnerErrors.NotPlantSeller;
+    }
+
+    public Result EnsureCanPublishPlants()
+    {
+        var canList = EnsureCanListPlants();
+        if (canList.IsFailure)
+        {
+            return canList;
+        }
+
+        if (Status != PartnerStatus.Active)
+        {
+            return PartnerErrors.NotVerified;
+        }
+
+        return HasDeliveryArea ? Result.Success() : PartnerErrors.DeliveryAreaMissing;
+    }
+
+    public bool DeliversTo(GeoCoordinate destination) =>
+        BaseLocation is not null
+        && ServiceRadiusKm is not null
+        && BaseLocation.DistanceInKilometresTo(destination) <= (double)ServiceRadiusKm.Value;
 
     // Replaces the whole weekly timetable in one go, which is how the app edits it, and keeps it sorted
     // so responses are stable.
@@ -261,14 +299,14 @@ public sealed class Partner : AggregateRoot
 
     // Lifting a suspension sends the partner back through verification unless their KYC is still
     // complete, so a suspension cannot be used to skip document checks.
-    public Result Reinstate(DateTime nowUtc)
+    public Result Reinstate(KycPolicy policy, DateTime nowUtc)
     {
         if (Status != PartnerStatus.Suspended)
         {
             return PartnerErrors.NotSuspended;
         }
 
-        Status = IsKycComplete ? PartnerStatus.Active : PartnerStatus.PendingVerification;
+        Status = IsKycComplete(policy) ? PartnerStatus.Active : PartnerStatus.PendingVerification;
         UpdatedAtUtc = nowUtc;
         return Result.Success();
     }

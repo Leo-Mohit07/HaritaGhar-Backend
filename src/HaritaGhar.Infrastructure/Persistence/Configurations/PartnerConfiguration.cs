@@ -40,8 +40,6 @@ internal sealed class PartnerConfiguration : IEntityTypeConfiguration<Partner>
 
         builder.HasMany(partner => partner.Documents).WithOne().HasForeignKey(document => document.PartnerId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(partner => partner.Documents).UsePropertyAccessMode(PropertyAccessMode.Field);
-
-        builder.Ignore(partner => partner.IsKycComplete);
     }
 }
 
@@ -57,5 +55,17 @@ internal sealed class PartnerDocumentConfiguration : IEntityTypeConfiguration<Pa
         builder.Property(document => document.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(document => document.FileUrl).HasMaxLength(PartnerDocument.UrlMaxLength).IsRequired();
         builder.Property(document => document.RejectionReason).HasMaxLength(PartnerDocument.RejectionReasonMaxLength);
+    }
+}
+
+internal sealed class KycRequirementConfiguration : IEntityTypeConfiguration<KycRequirement>
+{
+    public void Configure(EntityTypeBuilder<KycRequirement> builder)
+    {
+        builder.ToTable("kyc_requirements", Schemas.Partners);
+        builder.HasKey(requirement => requirement.Id);
+        builder.Property(requirement => requirement.Capability).HasConversion<string>().HasMaxLength(30);
+        builder.Property(requirement => requirement.DocumentType).HasConversion<string>().HasMaxLength(30);
+        builder.HasIndex(requirement => new { requirement.Capability, requirement.DocumentType }).IsUnique();
     }
 }

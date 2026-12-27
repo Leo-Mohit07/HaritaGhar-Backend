@@ -45,7 +45,7 @@ public sealed record PartnerProfileResponse(
     IReadOnlyList<PartnerDocumentResponse> Documents,
     DateTime CreatedAtUtc)
 {
-    public static PartnerProfileResponse From(Partner partner) => new(
+    public static PartnerProfileResponse From(Partner partner, KycPolicy policy) => new(
         partner.Id,
         partner.UserId,
         partner.FullName,
@@ -64,9 +64,9 @@ public sealed record PartnerProfileResponse(
         partner.Status.ToString(),
         partner.IsAcceptingWork,
         [.. partner.WorkingHours.Select(block => new WorkingHoursResponse(block.Day.ToString(), block.Start.ToString("HH:mm"), block.End.ToString("HH:mm")))],
-        partner.IsKycComplete,
+        partner.IsKycComplete(policy),
         // Lets the app show a checklist of what is still needed instead of making the partner guess.
-        [.. Partner.RequiredDocuments
+        [.. policy.RequiredFor(partner.Capabilities)
             .Where(type => !partner.Documents.Any(d => d.DocumentType == type && d.Status != DocumentStatus.Rejected))
             .Select(type => type.ToString())],
         [.. partner.Documents.OrderByDescending(d => d.SubmittedAtUtc).Select(PartnerDocumentResponse.From)],
