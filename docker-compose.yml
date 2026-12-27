@@ -1,4 +1,4 @@
-# Local stack: PostgreSQL, Redis and the API. Copy .env.example to .env and fill in the secrets first.
+# Local stack: PostgreSQL, Redis, RabbitMQ and the API. Copy .env.example to .env and fill in the secrets first.
 #   docker compose up --build
 # The API is then on http://localhost:8080 (health check at /health).
 services:
@@ -30,6 +30,27 @@ services:
       timeout: 3s
       retries: 10
 
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    restart: unless-stopped
+    # RabbitMQ stores its data under the node name, which follows the hostname. Without a fixed one, a
+    # recreated container would ignore the volume and start with empty queues.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-haritaghar}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+    ports:
+      - "5672:5672"
+      # Management UI for looking at exchanges and queues. Local only.
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
   api:
     build:
       context: .
@@ -40,6 +61,9 @@ services:
       # Inside the compose network the database host is the service name, not localhost.
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB:-haritaghar};Username=${POSTGRES_USER:-haritaghar};Password=${POSTGRES_PASSWORD}
       ConnectionStrings__Redis: redis:6379
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Username: ${RABBITMQ_USER:-haritaghar}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD}
     ports:
       - "8080:8080"
     depends_on:
@@ -50,3 +74,4 @@ services:
 
 volumes:
   postgres-data:
+  rabbitmq-data:

@@ -85,6 +85,9 @@ dotnet user-secrets set "JwtSettings:Secret" "<random string, at least 32 charac
 dotnet user-secrets set "Otp:Pepper" "<random string, at least 32 characters>"
 dotnet user-secrets set "InitialAdmin:Email" "<your admin email>"
 dotnet user-secrets set "InitialAdmin:Password" "<at least 12 characters>"
+dotnet user-secrets set "RabbitMq:Host" "localhost"
+dotnet user-secrets set "RabbitMq:Username" "<user>"
+dotnet user-secrets set "RabbitMq:Password" "<password>"
 dotnet user-secrets set "Razorpay:KeyId" "<test key id>"
 dotnet user-secrets set "Razorpay:KeySecret" "<test key secret>"
 dotnet user-secrets set "Razorpay:WebhookSecret" "<the secret you chose for the webhook>"
@@ -126,16 +129,30 @@ dotnet ef migrations add <Name> --project src/HaritaGhar.Infrastructure --startu
 
 `GET /health` reports `Unhealthy` (503) when the database is unreachable.
 
-Domain events raised by entities are written to the `outbox_messages` table in the same transaction as the change that produced them. Publishing those rows to the message bus will be added with MassTransit.
+Domain events raised by entities are written to the `outbox_messages` table in the same transaction as the change that produced them. A background publisher then sends them to RabbitMQ (see Messaging below).
+
+## Messaging
+
+`OutboxPublisherService` polls `outbox_messages` every two seconds and publishes pending domain events to RabbitMQ through MassTransit.
+
+- **Nothing is lost.** A row is marked processed only after RabbitMQ confirms the message. If RabbitMQ is down, events wait in the table and go out when it is back.
+- **Delivery is at least once.** A crash between the confirmation and the commit sends a message again. The broker `MessageId` is the event's `EventId`, so consumers must use it to ignore repeats.
+- **Order is not guaranteed.** Retries and several API instances can reorder events, so consumers should compare `OccurredOnUtc` where it matters.
+- **A message that fails is retried forever**, with a pause that grows to `Outbox:MaxRetryDelaySeconds`. Find these rows with `SELECT id, type, retry_count, error FROM outbox_messages WHERE processed_on_utc IS NULL AND error IS NOT NULL`.
+- **Events without a subscriber are dropped by RabbitMQ.** It only keeps a message for queues that already exist, so a new consumer does not see events published before it was first deployed. On a server, leave `RabbitMq:Host` empty until the first consumer is deployed; events then wait in the outbox and are all published once it is set.
+
+Settings are under `RabbitMq` (`Host`, `Port`, `VirtualHost`, `Username`, `Password`, `UseTls`) and `Outbox`. With `RabbitMq:Host` empty the API runs normally, logs a warning and leaves events in the outbox.
+
+MassTransit is pinned to 8.x, the last Apache-2.0 version. Version 9 and later need a licence from Massient.
 
 ## Running with Docker Compose
 
 ```bash
-cp .env.example .env   # then fill in POSTGRES_PASSWORD, JwtSettings__Secret, Otp__Pepper and InitialAdmin__*
+cp .env.example .env   # then fill in POSTGRES_PASSWORD, RABBITMQ_PASSWORD, JwtSettings__Secret, Otp__Pepper and InitialAdmin__*
 docker compose up --build
 ```
 
-The API listens on `http://localhost:8080`. With `Database__ApplyMigrationsOnStartup=true` it migrates the database on start and creates the first SuperAdmin from `InitialAdmin__*` if no admin exists yet.
+The API listens on `http://localhost:8080`, and the RabbitMQ management page on `http://localhost:15672`. With `Database__ApplyMigrationsOnStartup=true` it migrates the database on start and creates the first SuperAdmin from `InitialAdmin__*` if no admin exists yet.
 
 ## Architecture
 
@@ -227,4 +244,4 @@ Locations, tax rules and role permissions are cached with HybridCache. With `Con
 dotnet test
 ```
 
-Tests run on Microsoft.Testing.Platform (configured in `global.json`).
+Tests run on Microsoft.Testing.Platform (configured in `global.json`). The outbox delivery tests start PostgreSQL and RabbitMQ in containers, and are skipped when Docker is not running.
