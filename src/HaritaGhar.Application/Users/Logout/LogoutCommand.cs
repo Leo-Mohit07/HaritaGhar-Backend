@@ -2,6 +2,7 @@ using FluentValidation;
 using HaritaGhar.Application.Abstractions.Authentication;
 using HaritaGhar.Application.Abstractions.Messaging;
 using HaritaGhar.Application.Abstractions.Persistence;
+using HaritaGhar.Application.Authorization;
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Users;
 
@@ -23,6 +24,7 @@ internal sealed class LogoutCommandHandler(
     IUserRepository userRepository,
     ICurrentUser currentUser,
     ITokenService tokenService,
+    IStaffAccessProvider accessProvider,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
     : ICommandHandler<LogoutCommand>
@@ -47,6 +49,12 @@ internal sealed class LogoutCommandHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (command.AllDevices && user.IsAdmin)
+        {
+            await accessProvider.ForgetAsync(cancellationToken);
+        }
+
         return Result.Success();
     }
 }

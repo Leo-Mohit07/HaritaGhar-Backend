@@ -2,7 +2,9 @@ using FluentValidation;
 using HaritaGhar.Application.Abstractions.Authentication;
 using HaritaGhar.Application.Abstractions.Messaging;
 using HaritaGhar.Application.Abstractions.Persistence;
+using HaritaGhar.Application.Abstractions.Storage;
 using HaritaGhar.Domain.Common;
+using HaritaGhar.Domain.Locations;
 using HaritaGhar.Domain.Partners;
 
 namespace HaritaGhar.Application.Partners;
@@ -21,7 +23,7 @@ public sealed record UpdatePartnerProfileCommand(
     decimal? ServiceRadiusKm,
     Guid? CityId) : ICommand<PartnerProfileResponse>;
 
-public sealed record SubmitPartnerDocumentCommand(DocumentType DocumentType, string FileUrl) : ICommand<PartnerDocumentResponse>;
+public sealed record SubmitPartnerDocumentCommand(DocumentType DocumentType, byte[] Content) : ICommand<PartnerDocumentResponse>;
 
 internal sealed class UpdatePartnerProfileCommandValidator : AbstractValidator<UpdatePartnerProfileCommand>
 {
@@ -50,12 +52,16 @@ internal sealed class SubmitPartnerDocumentCommandValidator : AbstractValidator<
     public SubmitPartnerDocumentCommandValidator()
     {
         RuleFor(command => command.DocumentType).IsInEnum();
-        RuleFor(command => command.FileUrl).NotEmpty().HttpsUrl();
+        RuleFor(command => command.Content).NotEmpty().Must(content => content.Length <= PartnerDocument.MaxFileBytes)
+            .WithName("File").WithMessage(PartnerErrors.UnsupportedFile.Description);
     }
 }
 
 internal sealed class MyPartnerProfileHandlers(
     IPartnerRepository partnerRepository,
+    IKycRequirementRepository kycRequirementRepository,
+    ILocationRepository locationRepository,
+    IKycFileStore kycFileStore,
     ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
@@ -66,7 +72,7 @@ internal sealed class MyPartnerProfileHandlers(
     public async Task<Result<PartnerProfileResponse>> Handle(GetMyPartnerProfileQuery query, CancellationToken cancellationToken)
     {
         var partner = await partnerRepository.GetByUserIdAsync(currentUser.UserId, cancellationToken);
-        return partner is null ? PartnerErrors.NotFound : PartnerProfileResponse.From(partner);
+        return partner is null ? PartnerErrors.NotFound : PartnerProfileResponse.From(partner, await kycRequirementRepository.GetPolicyAsync(cancellationToken));
     }
 
     public async Task<Result<PartnerProfileResponse>> Handle(UpdatePartnerProfileCommand command, CancellationToken cancellationToken)
@@ -81,6 +87,21 @@ internal sealed class MyPartnerProfileHandlers(
         var location = command.BaseLatitude is { } latitude && command.BaseLongitude is { } longitude
             ? GeoCoordinate.Create(latitude, longitude).Value
             : null;
+
+        // The seller's city decides how GST is split, so it has to exist and fit the place on the map.
+        if (command.CityId is { } cityId)
+        {
+            var city = await locationRepository.GetCityAsync(cityId, cancellationToken);
+            if (city is null)
+            {
+                return LocationErrors.CityNotFound;
+            }
+
+            if (location is not null && !city.CouldContain(location))
+            {
+                return PartnerErrors.CityMismatch;
+            }
+        }
 
         var result = partner.UpdateProfile(
             command.FullName,
@@ -100,7 +121,7 @@ internal sealed class MyPartnerProfileHandlers(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return PartnerProfileResponse.From(partner);
+        return PartnerProfileResponse.From(partner, await kycRequirementRepository.GetPolicyAsync(cancellationToken));
     }
 
     public async Task<Result<PartnerDocumentResponse>> Handle(SubmitPartnerDocumentCommand command, CancellationToken cancellationToken)
@@ -111,12 +132,18 @@ internal sealed class MyPartnerProfileHandlers(
             return PartnerErrors.NotFound;
         }
 
-        var result = partner.SubmitDocument(command.DocumentType, command.FileUrl, timeProvider.GetUtcNow().UtcDateTime);
+        if (PartnerDocument.DetectContentType(command.Content) is not { } contentType)
+        {
+            return PartnerErrors.UnsupportedFile;
+        }
+
+        var result = partner.SubmitDocument(command.DocumentType, contentType, command.Content.Length, timeProvider.GetUtcNow().UtcDateTime);
         if (result.IsFailure)
         {
             return result.Error;
         }
 
+        kycFileStore.Add(result.Value.Id, command.Content);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return PartnerDocumentResponse.From(result.Value);
     }

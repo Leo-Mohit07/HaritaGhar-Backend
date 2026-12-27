@@ -26,6 +26,18 @@ internal sealed class UserRepository(ApplicationDbContext dbContext) : IUserRepo
     public Task<bool> AnyAdminExistsAsync(CancellationToken cancellationToken = default) =>
         dbContext.Set<User>().AnyAsync(user => user.Role == UserRole.Admin || user.Role == UserRole.SuperAdmin, cancellationToken);
 
+    public Task RecordFailedSignInAsync(Guid userId, DateTime nowUtc, CancellationToken cancellationToken = default)
+    {
+        var lockedUntilUtc = nowUtc.Add(User.LockoutDuration);
+
+        // A lock that has run out starts a fresh count, otherwise the next typo would lock the account again.
+        return dbContext.Set<User>().Where(user => user.Id == userId).ExecuteUpdateAsync(update => update
+            .SetProperty(user => user.LockedUntilUtc, user =>
+                (user.LockedUntilUtc != null ? 1 : user.FailedSignInCount + 1) >= User.MaxFailedSignIns ? lockedUntilUtc : null)
+            .SetProperty(user => user.FailedSignInCount, user => user.LockedUntilUtc != null ? 1 : user.FailedSignInCount + 1),
+            cancellationToken);
+    }
+
     public void Add(User user) => dbContext.Set<User>().Add(user);
 }
 

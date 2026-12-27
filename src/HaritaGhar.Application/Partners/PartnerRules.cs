@@ -14,7 +14,7 @@ internal static class PartnerRules
             .WithMessage("Choose at least one valid capability.");
 
     public static IRuleBuilderOptions<T, string?> HttpsUrl<T>(this IRuleBuilder<T, string?> rule) =>
-        rule.MaximumLength(PartnerDocument.UrlMaxLength)
+        rule.MaximumLength(Partner.UrlMaxLength)
             .Must(url => url is null || (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps))
             .WithMessage("Must be an https URL.");
 }

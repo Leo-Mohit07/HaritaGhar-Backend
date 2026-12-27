@@ -21,4 +21,6 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : IC
         Enum.TryParse<UserRole>(Principal?.FindFirstValue(ClaimTypes.Role), out var role)
             ? role
             : throw new InvalidOperationException("The current request has no role claim.");
+
+    public string? IpAddress => httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 }

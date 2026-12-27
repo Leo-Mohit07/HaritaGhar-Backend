@@ -1,3 +1,4 @@
+using HaritaGhar.Domain.Authorization;
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,12 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.PasswordHash).HasMaxLength(100);
         builder.Property(user => user.Role).HasConversion<string>().HasMaxLength(20);
         builder.Property(user => user.Status).HasConversion<string>().HasMaxLength(30);
+
+        builder.Property(user => user.StaffName).HasMaxLength(User.StaffNameMaxLength);
+        builder.Property(user => user.ProtectedTotpSecret).HasMaxLength(200);
+
+        // Same module, so a real foreign key: a role cannot disappear while someone still has it.
+        builder.HasOne<Role>().WithMany().HasForeignKey(user => user.StaffRoleId).OnDelete(DeleteBehavior.Restrict);
 
         // Partial unique indexes because admins have no phone and customers have no email; a plain unique
         // index would treat every NULL as a duplicate on some databases and is unclear on intent.

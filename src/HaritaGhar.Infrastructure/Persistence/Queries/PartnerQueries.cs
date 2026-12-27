@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HaritaGhar.Infrastructure.Persistence.Queries;
 
-internal sealed class PartnerQueries(ApplicationDbContext dbContext) : IPartnerQueries
+internal sealed class PartnerQueries(ApplicationDbContext dbContext, IKycRequirementRepository kycRequirementRepository) : IPartnerQueries
 {
     public async Task<PagedResponse<PartnerSummaryResponse>> ListAsync(PartnerStatus? status, int page, int pageSize, CancellationToken cancellationToken = default)
     {
@@ -27,13 +27,15 @@ internal sealed class PartnerQueries(ApplicationDbContext dbContext) : IPartnerQ
             .Include(partner => partner.Documents)
             .ToListAsync(cancellationToken);
 
+        var policy = await kycRequirementRepository.GetPolicyAsync(cancellationToken);
         List<PartnerSummaryResponse> items = [.. rows.Select(partner => new PartnerSummaryResponse(
             partner.Id,
             partner.FullName,
             partner.BusinessName,
             partner.PhoneNumber.Masked(),
             partner.Status.ToString(),
-            partner.IsKycComplete,
+            partner.ReviewReason,
+            partner.IsKycComplete(policy),
             partner.CreatedAtUtc))];
 
         return new PagedResponse<PartnerSummaryResponse>(items, page, pageSize, totalCount);

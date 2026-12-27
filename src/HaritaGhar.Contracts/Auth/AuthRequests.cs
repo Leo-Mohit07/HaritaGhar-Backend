@@ -20,6 +20,11 @@ public sealed record RefreshSessionRequest(string RefreshToken, string DeviceFin
 
 public sealed record LogoutRequest(string? RefreshToken, bool AllDevices);
 
-public sealed record AdminLoginRequest(string Email, string Password, string DeviceFingerprint);
+// Code comes from the authenticator app, or is one of the recovery codes.
+public sealed record AdminLoginRequest(string Email, string Password, string? Code, string DeviceFingerprint);
+
+public sealed record ChangeStaffPasswordRequest(string Email, string CurrentPassword, string NewPassword, string? Code);
+
+public sealed record SetUpMfaRequest(string Email, string Password);
 
 public sealed record SuspendUserRequest(string Reason);

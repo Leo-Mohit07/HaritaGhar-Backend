@@ -29,6 +29,7 @@ internal sealed class SetPartnerAvailabilityCommandValidator : AbstractValidator
 
 internal sealed class SetPartnerAvailabilityCommandHandler(
     IPartnerRepository partnerRepository,
+    IKycRequirementRepository kycRequirementRepository,
     ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
@@ -69,6 +70,6 @@ internal sealed class SetPartnerAvailabilityCommandHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return PartnerProfileResponse.From(partner);
+        return PartnerProfileResponse.From(partner, await kycRequirementRepository.GetPolicyAsync(cancellationToken));
     }
 }

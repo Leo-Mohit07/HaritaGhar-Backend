@@ -51,10 +51,24 @@ public sealed class AuthController(ISender sender) : ApiControllerBase(sender)
         FromResult(await Sender.Send(new RefreshSessionCommand(request.RefreshToken, request.DeviceFingerprint, ClientIp), cancellationToken));
 
     [HttpPost("admin/login")]
-    [EnableRateLimiting(RateLimitPolicies.Otp)]
+    [EnableRateLimiting(RateLimitPolicies.StaffSignIn)]
     [ProducesResponseType<AuthTokenResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> AdminLogin(AdminLoginRequest request, CancellationToken cancellationToken) =>
-        FromResult(await Sender.Send(new AdminLoginCommand(request.Email, request.Password, request.DeviceFingerprint, ClientIp), cancellationToken));
+        FromResult(await Sender.Send(new AdminLoginCommand(request.Email, request.Password, request.Code, request.DeviceFingerprint, ClientIp), cancellationToken));
+
+    // Also how a new staff member replaces the temporary password they were given.
+    [HttpPost("admin/password")]
+    [EnableRateLimiting(RateLimitPolicies.StaffSignIn)]
+    public async Task<IActionResult> ChangeStaffPassword(ChangeStaffPasswordRequest request, CancellationToken cancellationToken) =>
+        FromResult(await Sender.Send(
+            new ChangeStaffPasswordCommand(request.Email, request.CurrentPassword, request.NewPassword, request.Code, ClientIp), cancellationToken));
+
+    // The first sign-in with a code from the app switches it on.
+    [HttpPost("admin/mfa/setup")]
+    [EnableRateLimiting(RateLimitPolicies.StaffSignIn)]
+    [ProducesResponseType<MfaSetupResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SetUpMfa(SetUpMfaRequest request, CancellationToken cancellationToken) =>
+        FromResult(await Sender.Send(new SetUpMfaCommand(request.Email, request.Password, ClientIp), cancellationToken));
 
     [Authorize]
     [HttpPost("logout")]

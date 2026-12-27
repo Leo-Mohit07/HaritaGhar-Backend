@@ -13,4 +13,7 @@ public interface ICurrentUser
     Guid UserId { get; }
 
     UserRole Role { get; }
+
+    // Null outside a request. Recorded in the audit log.
+    string? IpAddress { get; }
 }

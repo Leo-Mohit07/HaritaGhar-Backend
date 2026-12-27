@@ -1,0 +1,173 @@
+list,code,name,name_hi,item_group
+PlantCategories,Indoor,Indoor plants,घर के अंदर के पौधे,
+PlantCategories,Outdoor,Outdoor plants,बाहर के पौधे,
+PlantCategories,Flowering,Flowering plants,फूलों वाले पौधे,
+PlantCategories,Fruit,Fruit plants,फलदार पौधे,
+PlantCategories,Vegetable,Vegetable plants,सब्जी के पौधे,
+PlantCategories,Medicinal,Medicinal plants,औषधीय पौधे,
+PlantCategories,Succulent,Succulents and cacti,रसीले पौधे और कैक्टस,
+PlantCategories,Tree,Trees,पेड़,
+PlantCategories,Climber,Climbers and creepers,बेल और लताएं,
+PlantCategories,Other,Other plants,अन्य पौधे,
+Units,Piece,Piece,नग,Count
+Units,Dozen,Dozen,दर्जन,Count
+Units,Bag,Bag,बोरी,Count
+Units,Tray,Tray,ट्रे,Count
+Units,Bundle,Bundle,गट्ठर,Count
+Units,Gram,Gram,ग्राम,Weight
+Units,Kilogram,Kilogram,किलोग्राम,Weight
+Units,Quintal,Quintal,क्विंटल,Weight
+Units,Tonne,Tonne,टन,Weight
+Units,Millilitre,Millilitre,मिलीलीटर,Volume
+Units,Litre,Litre,लीटर,Volume
+Units,Hour,Hour,घंटा,Time
+Units,Day,Day,दिन,Time
+Units,Week,Week,सप्ताह,Time
+Units,Month,Month,महीना,Time
+Units,Year,Year,साल,Time
+Units,Visit,Visit,विज़िट,Time
+Units,SquareFoot,Square foot,वर्ग फुट,Area
+Units,SquareMetre,Square metre,वर्ग मीटर,Area
+Units,Acre,Acre,एकड़,Area
+Units,Hectare,Hectare,हेक्टेयर,Area
+Units,Metre,Metre,मीटर,Length
+Units,Kilometre,Kilometre,किलोमीटर,Length
+EquipmentTypes,Tractor,Tractor,ट्रैक्टर,LandPreparation
+EquipmentTypes,PowerTiller,Power tiller,पावर टिलर,LandPreparation
+EquipmentTypes,Rotavator,Rotavator,रोटावेटर,LandPreparation
+EquipmentTypes,Cultivator,Cultivator,कल्टीवेटर,LandPreparation
+EquipmentTypes,Plough,Plough,हल,LandPreparation
+EquipmentTypes,DiscHarrow,Disc harrow,डिस्क हैरो,LandPreparation
+EquipmentTypes,LaserLeveller,Laser land leveller,लेज़र लैंड लेवलर,LandPreparation
+EquipmentTypes,SeedDrill,Seed drill,सीड ड्रिल,Sowing
+EquipmentTypes,RiceTransplanter,Rice transplanter,धान रोपाई मशीन,Sowing
+EquipmentTypes,EarthAuger,Earth auger,गड्ढा खोदने की मशीन,Sowing
+EquipmentTypes,PowerWeeder,Power weeder,पावर वीडर,CropCare
+EquipmentTypes,KnapsackSprayer,Knapsack sprayer,पीठ पर ढोने वाला स्प्रेयर,CropCare
+EquipmentTypes,BoomSprayer,Boom sprayer,बूम स्प्रेयर,CropCare
+EquipmentTypes,SprayDrone,Spraying drone,छिड़काव ड्रोन,CropCare
+EquipmentTypes,WaterPump,Water pump,पानी का पंप,Irrigation
+EquipmentTypes,SprinklerSet,Sprinkler set,स्प्रिंकलर सेट,Irrigation
+EquipmentTypes,WaterTanker,Water tanker,पानी का टैंकर,Irrigation
+EquipmentTypes,CombineHarvester,Combine harvester,कंबाइन हार्वेस्टर,Harvesting
+EquipmentTypes,Reaper,Reaper,रीपर,Harvesting
+EquipmentTypes,Thresher,Thresher,थ्रेशर,Harvesting
+EquipmentTypes,Baler,Straw baler,स्ट्रॉ बेलर,Harvesting
+EquipmentTypes,ChaffCutter,Chaff cutter,चारा काटने की मशीन,Harvesting
+EquipmentTypes,LawnMower,Lawn mower,घास काटने की मशीन,Garden
+EquipmentTypes,BrushCutter,Brush cutter,ब्रश कटर,Garden
+EquipmentTypes,HedgeTrimmer,Hedge trimmer,हेज ट्रिमर,Garden
+EquipmentTypes,Chainsaw,Chainsaw,चेनसॉ,Garden
+EquipmentTypes,Trolley,Tractor trolley,ट्रैक्टर ट्रॉली,Transport
+WorkerSkills,GeneralFarmWork,General farm work,सामान्य खेती का काम,Farm
+WorkerSkills,Ploughing,Ploughing and land preparation,जुताई और खेत की तैयारी,Farm
+WorkerSkills,Sowing,Sowing and transplanting,बुवाई और रोपाई,Farm
+WorkerSkills,Weeding,Weeding,निराई,Farm
+WorkerSkills,Harvesting,Harvesting,फसल कटाई,Farm
+WorkerSkills,FruitPicking,Fruit and vegetable picking,फल और सब्जी तोड़ना,Farm
+WorkerSkills,Spraying,Spraying,छिड़काव,Farm
+WorkerSkills,IrrigationWork,Irrigation,सिंचाई,Farm
+WorkerSkills,AnimalCare,Cattle and animal care,पशु देखभाल,Farm
+WorkerSkills,Gardening,Gardening,बागवानी,Garden
+WorkerSkills,Pruning,Pruning and trimming,छंटाई,Garden
+WorkerSkills,Landscaping,Landscaping,लैंडस्केपिंग,Garden
+WorkerSkills,NurseryWork,Nursery work,नर्सरी का काम,Garden
+WorkerSkills,GraftingBudding,Grafting and budding,कलम बांधना,Garden
+WorkerSkills,TreeClimbing,Tree climbing and cutting,पेड़ पर चढ़ना और काटना,Garden
+WorkerSkills,TractorDriving,Tractor driving,ट्रैक्टर चलाना,Machine
+WorkerSkills,HarvesterOperation,Harvester operation,हार्वेस्टर चलाना,Machine
+WorkerSkills,DroneOperation,Drone operation,ड्रोन चलाना,Machine
+WorkerSkills,PumpRepair,Pump and machine repair,पंप और मशीन की मरम्मत,Machine
+CareServices,Watering,Watering,पानी देना,
+CareServices,PruningTrimming,Pruning and trimming,छंटाई,
+CareServices,LawnMowing,Lawn mowing,लॉन की घास काटना,
+CareServices,WeedRemoval,Weed removal,खरपतवार हटाना,
+CareServices,Fertilising,Fertilising,खाद डालना,
+CareServices,PestControl,Plant pest and disease control,पौधों के कीट और रोग नियंत्रण,
+CareServices,Repotting,Repotting,गमला बदलना,
+CareServices,SoilCare,Soil loosening and top dressing,मिट्टी की गुड़ाई और भराई,
+CareServices,PlantReplacement,Plant replacement,पौधे बदलना,
+CareServices,GardenCleaning,Garden cleaning,बगीचे की सफाई,
+CareServices,IrrigationCheck,Drip and sprinkler check,ड्रिप और स्प्रिंकलर की जांच,
+CareServices,HealthCheck,Plant health check,पौधों की सेहत की जांच,
+LandTypes,IrrigatedFarmland,Irrigated farmland,सिंचित कृषि भूमि,
+LandTypes,RainfedFarmland,Rainfed farmland,वर्षा आधारित कृषि भूमि,
+LandTypes,Orchard,Orchard,फलों का बाग,
+LandTypes,Plantation,Plantation,बागान,
+LandTypes,Pasture,Pasture,चरागाह,
+LandTypes,FallowLand,Fallow land,परती भूमि,
+LandTypes,PolyhouseLand,Polyhouse or greenhouse,पॉलीहाउस या ग्रीनहाउस,
+LandTypes,HomeGarden,Home garden,घर का बगीचा,
+LandTypes,Terrace,Terrace or rooftop,छत,
+LandTypes,FishPond,Pond,तालाब,
+SoilTypes,Alluvial,Alluvial soil,जलोढ़ मिट्टी,
+SoilTypes,Black,Black soil,काली मिट्टी,
+SoilTypes,RedYellow,Red and yellow soil,लाल और पीली मिट्टी,
+SoilTypes,Laterite,Laterite soil,लैटेराइट मिट्टी,
+SoilTypes,Arid,Arid or desert soil,मरुस्थलीय मिट्टी,
+SoilTypes,Saline,Saline and alkaline soil,लवणीय और क्षारीय मिट्टी,
+SoilTypes,Peaty,Peaty and marshy soil,पीट और दलदली मिट्टी,
+SoilTypes,Forest,Forest and mountain soil,वन और पर्वतीय मिट्टी,
+SoilTypes,Unknown,Not sure,पता नहीं,
+Crops,Rice,Rice (paddy),धान,Kharif
+Crops,Maize,Maize,मक्का,Kharif
+Crops,Jowar,Sorghum (jowar),ज्वार,Kharif
+Crops,Bajra,Pearl millet (bajra),बाजरा,Kharif
+Crops,Ragi,Finger millet (ragi),रागी,Kharif
+Crops,Tur,Pigeon pea (tur),अरहर,Kharif
+Crops,Moong,Green gram (moong),मूंग,Kharif
+Crops,Urad,Black gram (urad),उड़द,Kharif
+Crops,Groundnut,Groundnut,मूंगफली,Kharif
+Crops,Soybean,Soybean,सोयाबीन,Kharif
+Crops,Sesame,Sesame,तिल,Kharif
+Crops,Cotton,Cotton,कपास,Kharif
+Crops,Jute,Jute,जूट,Kharif
+Crops,Wheat,Wheat,गेहूं,Rabi
+Crops,Barley,Barley,जौ,Rabi
+Crops,Gram,Chickpea (gram),चना,Rabi
+Crops,Lentil,Lentil (masoor),मसूर,Rabi
+Crops,Mustard,Mustard and rapeseed,सरसों,Rabi
+Crops,Safflower,Safflower,कुसुम,Rabi
+Crops,Potato,Potato,आलू,Rabi
+Crops,Onion,Onion,प्याज,YearRound
+Crops,Tomato,Tomato,टमाटर,YearRound
+Crops,Brinjal,Brinjal,बैंगन,YearRound
+Crops,Chilli,Chilli,मिर्च,YearRound
+Crops,Okra,Okra,भिंडी,YearRound
+Crops,Watermelon,Watermelon,तरबूज,Zaid
+Crops,Muskmelon,Muskmelon,खरबूजा,Zaid
+Crops,Cucumber,Cucumber,खीरा,Zaid
+Crops,Sugarcane,Sugarcane,गन्ना,Perennial
+Crops,Turmeric,Turmeric,हल्दी,Kharif
+Crops,Banana,Banana,केला,Perennial
+Crops,Mango,Mango,आम,Perennial
+Crops,Grapes,Grapes,अंगूर,Perennial
+Crops,Pomegranate,Pomegranate,अनार,Perennial
+Crops,Citrus,Citrus fruits,नींबू वर्गीय फल,Perennial
+Crops,Coconut,Coconut,नारियल,Perennial
+Crops,Tea,Tea,चाय,Perennial
+Crops,Coffee,Coffee,कॉफी,Perennial
+Crops,Rubber,Rubber,रबर,Perennial
+Crops,Flowers,Flowers,फूल,YearRound
+Reasons,ChangedMind,Changed my mind,मन बदल गया,CancelOrder
+Reasons,OrderedByMistake,Ordered by mistake,गलती से ऑर्डर हुआ,CancelOrder
+Reasons,WrongAddress,Wrong delivery address,डिलीवरी का पता गलत है,CancelOrder
+Reasons,DeliveryTooSlow,Delivery takes too long,डिलीवरी में ज़्यादा समय लग रहा है,CancelOrder
+Reasons,OutOfStock,Seller is out of stock,विक्रेता के पास स्टॉक नहीं है,CancelOrder
+Reasons,CannotDeliver,Seller cannot deliver here,विक्रेता यहां डिलीवरी नहीं कर सकता,CancelOrder
+Reasons,CancelOther,Another reason,कोई अन्य कारण,CancelOrder
+Reasons,DocumentUnreadable,Document is not readable,दस्तावेज़ पढ़ा नहीं जा सकता,RejectDocument
+Reasons,DocumentExpired,Document has expired,दस्तावेज़ की अवधि समाप्त हो गई है,RejectDocument
+Reasons,NameMismatch,Name does not match the profile,नाम प्रोफ़ाइल से मेल नहीं खाता,RejectDocument
+Reasons,WrongDocument,Wrong document uploaded,गलत दस्तावेज़ अपलोड किया गया,RejectDocument
+Reasons,DocumentIncomplete,Part of the document is missing,दस्तावेज़ का कुछ हिस्सा नहीं है,RejectDocument
+Reasons,RejectOther,Another reason,कोई अन्य कारण,RejectDocument
+Reasons,PlantDamaged,Plant arrived damaged or dead,पौधा खराब या मरा हुआ मिला,RefundOrder
+Reasons,WrongPlant,Wrong plant delivered,गलत पौधा मिला,RefundOrder
+Reasons,ItemMissing,Item missing from the order,ऑर्डर में सामान कम था,RefundOrder
+Reasons,NotDelivered,Order was never delivered,ऑर्डर नहीं मिला,RefundOrder
+Reasons,RefundOther,Another reason,कोई अन्य कारण,RefundOrder
+Reasons,CustomerComplaints,Repeated customer complaints,ग्राहकों की बार-बार शिकायतें,SuspendPartner
+Reasons,FalseInformation,False information or documents,गलत जानकारी या दस्तावेज़,SuspendPartner
+Reasons,RuleViolation,Broke platform rules,प्लेटफ़ॉर्म के नियम तोड़े,SuspendPartner
+Reasons,SuspendOther,Another reason,कोई अन्य कारण,SuspendPartner

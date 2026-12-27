@@ -1,5 +1,6 @@
 using HaritaGhar.Application.Abstractions.Authentication;
 using HaritaGhar.Application.Abstractions.Messaging;
+using HaritaGhar.Application.Authorization;
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Users;
 
@@ -17,9 +18,13 @@ public sealed record CurrentUserResponse(
     string Status,
     DateTime CreatedAtUtc,
     DateTime? LastSignInAtUtc,
-    IReadOnlyList<DeviceResponse> Devices);
+    IReadOnlyList<DeviceResponse> Devices,
+    string? Name,
 
-internal sealed class GetCurrentUserQueryHandler(IUserRepository userRepository, ICurrentUser currentUser)
+    // For staff, so the admin panel can hide what they cannot use. The API checks again on every call.
+    IReadOnlyList<string> Permissions);
+
+internal sealed class GetCurrentUserQueryHandler(IUserRepository userRepository, ICurrentUser currentUser, IStaffAccessProvider accessProvider)
     : IQueryHandler<GetCurrentUserQuery, CurrentUserResponse>
 {
     public async Task<Result<CurrentUserResponse>> Handle(GetCurrentUserQuery query, CancellationToken cancellationToken)
@@ -40,6 +45,8 @@ internal sealed class GetCurrentUserQueryHandler(IUserRepository userRepository,
             user.LastSignInAtUtc,
             [.. user.Devices
                 .OrderByDescending(device => device.LastSeenAtUtc)
-                .Select(device => new DeviceResponse(device.Id, device.Platform.ToString(), device.AppVersion, device.IsActive, device.LastSeenAtUtc))]);
+                .Select(device => new DeviceResponse(device.Id, device.Platform.ToString(), device.AppVersion, device.IsActive, device.LastSeenAtUtc))],
+            user.StaffName,
+            user.IsAdmin ? (await accessProvider.GetAsync(user.Id, cancellationToken)).Permissions : []);
     }
 }

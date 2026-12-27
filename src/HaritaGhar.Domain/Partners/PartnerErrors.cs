@@ -14,6 +14,12 @@ public static class PartnerErrors
 
     public static readonly Error DocumentNotFound = Error.NotFound("Partner.DocumentNotFound", "Document not found.");
 
+    public static readonly Error UnsupportedFile =
+        Error.Validation("Partner.UnsupportedFile", "Send a JPEG or PNG photo, or a PDF, of at most 5 MB.");
+
+    public static readonly Error CityMismatch =
+        Error.Validation("Partner.CityMismatch", "Your location on the map is too far from the city you chose.");
+
     public static readonly Error DocumentAlreadyReviewed = Error.Conflict("Partner.DocumentAlreadyReviewed", "This document has already been reviewed.");
 
     public static readonly Error KycIncomplete =
@@ -30,6 +36,15 @@ public static class PartnerErrors
 
     public static readonly Error NotActiveForWork =
         Error.Conflict("Partner.NotActiveForWork", "Only verified, active partners can start accepting work.");
+
+    public static readonly Error NotPlantSeller =
+        Error.Forbidden("Partner.NotPlantSeller", "Add plant selling to your profile before listing plants.");
+
+    public static readonly Error NotVerified =
+        Error.Conflict("Partner.NotVerified", "Your account must be verified before you can publish plants.");
+
+    public static readonly Error DeliveryAreaMissing =
+        Error.Conflict("Partner.DeliveryAreaMissing", "Set your city, base location and service radius before publishing plants.");
 
     public static readonly Error NotSuspended = Error.Conflict("Partner.NotSuspended", "Partner is not suspended.");
 }
