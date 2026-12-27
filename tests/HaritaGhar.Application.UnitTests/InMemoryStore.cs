@@ -23,7 +23,9 @@ public sealed class InMemoryStore(Customer customer, Order order)
 
     public bool IsAuthenticated => true;
 
-    public UserRole Role => UserRole.Customer;
+    public bool IsStaff => false;
+
+    public Guid? SessionId => null;
 
     public string? IpAddress => null;
 

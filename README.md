@@ -173,8 +173,8 @@ Customers and partners sign in with a phone number and a one time code. Staff si
 | Endpoint | Purpose |
 |---|---|
 | `POST /api/v1/auth/otp/send` | Send a 6 digit code by WhatsApp (default) or SMS. Limited to 3 codes per number per 10 minutes and 10 requests per IP per minute. |
-| `POST /api/v1/auth/otp/verify` | Verify the code. Creates the account on first sign in with the requested role (Customer or Partner) and returns an access token (15 minutes) and a refresh token. |
-| `POST /api/v1/auth/refresh` | Rotate the refresh token. Reusing an old refresh token signs the user out everywhere. |
+| `POST /api/v1/auth/otp/verify` | Verify the code. Creates the account on first sign in with the requested role (Customer or Partner); a returning user keeps the roles they have. Returns `roles`, an access token (15 minutes) and a refresh token. |
+| `POST /api/v1/auth/refresh` | Rotate the refresh token. Reusing an old refresh token signs the user out everywhere. The new tokens carry the account's current roles. |
 | `POST /api/v1/auth/admin/login` | Staff sign in with email, password and `code`. |
 | `POST /api/v1/auth/admin/password` | Change a staff password, also to replace a temporary one. Signs out everywhere. |
 | `POST /api/v1/auth/admin/mfa/setup` | Get a secret for the authenticator app (`setupUri` is what the QR code shows) and 8 recovery codes. |
@@ -182,6 +182,16 @@ Customers and partners sign in with a phone number and a one time code. Staff si
 | `GET /api/v1/auth/me` | Current account, its devices and, for staff, its permissions. |
 
 OTP codes are stored only as an HMAC with `Otp:Pepper`, never in plain text and never in the outbox. The requested channel is tried first and the other configured channel second, so a WhatsApp outage falls back to SMS (StartMessaging, settings under `Sms:StartMessaging`) and the other way round. In Development, if neither is configured, the code is written to the API log so the apps can be built without provider accounts. Outside Development a missing provider fails the request.
+
+### Buying and selling with one number
+
+One phone number is one account, and it can hold the Customer role, the Partner role or both. An account gets the second role by creating the other profile: a customer calls `POST /api/v1/partners/me`, a partner calls `POST /api/v1/customers/me`. Signing in with a different `role` does not add it.
+
+- **Refresh right after creating the second profile.** The access token in hand still has the old roles, so the new endpoints answer 403 until `POST /api/v1/auth/refresh`.
+- An account that sells follows the partner rules, also while it buys: one signed-in device and a refresh token of 7 days instead of 30. A customer who starts selling is signed out on every other device.
+- A new seller still needs KYC and approval before anything is on sale. Suspending the partner profile stops the selling only; suspending the account stops both.
+- Nobody can order from their own shop (`Order.OwnShop`).
+- Staff accounts cannot buy or sell, and a phone account can never become a staff account. A database constraint enforces this too.
 
 ### Staff sign-in
 

@@ -4,8 +4,9 @@ using HaritaGhar.Domain.Users;
 
 namespace HaritaGhar.Application.Users.VerifyOtp;
 
-// Role is only used when this phone number has never signed in before. Returning users keep the role
-// they registered with, so the app cannot switch someone from Customer to Partner by sending a field.
+// Role is only used when this phone number has never signed in before. Returning users get
+// every role they already have. The other side is added by creating its profile, never by signing in, so
+// opening the wrong screen cannot turn a customer into a seller.
 public sealed record VerifyOtpCommand(
     Guid OtpRequestId,
     string Code,

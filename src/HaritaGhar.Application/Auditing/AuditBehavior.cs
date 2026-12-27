@@ -24,7 +24,7 @@ internal sealed class AuditBehavior<TRequest, TResponse>(IAuditLog auditLog, ICu
     {
         var isAudited = request is IBaseCommand or IAuditedQuery
             && currentUser.IsAuthenticated
-            && currentUser.Role is UserRole.Admin or UserRole.SuperAdmin;
+            && currentUser.IsStaff;
 
         if (!isAudited)
         {

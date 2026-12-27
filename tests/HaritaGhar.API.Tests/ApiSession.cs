@@ -35,6 +35,10 @@ public sealed class ApiSession(HttpClient client, ApiFixture fixture)
 
     public Guid UserId { get; private set; }
 
+    public string[] Roles { get; private set; } = [];
+
+    private string _refreshToken = string.Empty;
+
     public async Task<ApiResponse> SendAsync(HttpMethod method, string path, object? body = null)
     {
         using var request = new HttpRequestMessage(method, $"/api/v1/{path}")
@@ -64,7 +68,12 @@ public sealed class ApiSession(HttpClient client, ApiFixture fixture)
         return new MfaSetup(setup.Get<string>("secret"), [.. setup.Body!["recoveryCodes"]!.AsArray().Select(code => code!.GetValue<string>())]);
     }
 
-    public async Task SignInByPhoneAsync(string phoneNumber, string role)
+    public Task<ApiResponse> TryRefreshAsync() => PostAsync("auth/refresh", new { refreshToken = _refreshToken, deviceFingerprint = "phone" });
+
+    // What the app does after creating a second profile, to get the new role into its access token.
+    public async Task RefreshAsync() => UseTokens((await TryRefreshAsync()).ShouldSucceed());
+
+    public async Task SignInByPhoneAsync(string phoneNumber, string role, string device = "phone")
     {
         var sent = (await PostAsync("auth/otp/send", new { phoneNumber })).ShouldSucceed();
         UseTokens((await PostAsync("auth/otp/verify", new
@@ -72,7 +81,7 @@ public sealed class ApiSession(HttpClient client, ApiFixture fixture)
             otpRequestId = sent.Get<Guid>("otpRequestId"),
             code = fixture.Otp.Codes[phoneNumber],
             role,
-            deviceFingerprint = "phone",
+            deviceFingerprint = device,
             platform = "Android"
         })).ShouldSucceed());
     }
@@ -87,6 +96,8 @@ public sealed class ApiSession(HttpClient client, ApiFixture fixture)
     {
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.Get<string>("accessToken"));
         UserId = tokens.Get<Guid>("userId");
+        Roles = [.. tokens.Body!["roles"]!.AsArray().Select(role => role!.GetValue<string>())];
+        _refreshToken = tokens.Get<string>("refreshToken");
     }
 }
 

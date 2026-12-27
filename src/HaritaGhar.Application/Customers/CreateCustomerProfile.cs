@@ -39,7 +39,15 @@ internal sealed class CreateCustomerProfileCommandHandler(
             return UserErrors.NotFound;
         }
 
-        var customer = Customer.Create(user.Id, user.PhoneNumber, command.FullName, timeProvider.GetUtcNow().UtcDateTime);
+        // A partner who wants to buy gets the customer side with this profile, saved in the same transaction.
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var allowed = user.BecomeCustomer(nowUtc);
+        if (allowed.IsFailure)
+        {
+            return allowed.Error;
+        }
+
+        var customer = Customer.Create(user.Id, user.PhoneNumber, command.FullName, nowUtc);
         customerRepository.Add(customer);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

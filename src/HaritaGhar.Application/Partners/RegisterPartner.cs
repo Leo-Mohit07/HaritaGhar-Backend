@@ -41,7 +41,15 @@ internal sealed class RegisterPartnerCommandHandler(
             return UserErrors.NotFound;
         }
 
-        var registration = Partner.Register(user.Id, user.PhoneNumber, command.FullName, command.Capabilities, timeProvider.GetUtcNow().UtcDateTime);
+        // A customer who wants to sell gets the partner side with this profile, saved in the same transaction.
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var allowed = user.BecomePartner(currentUser.SessionId, nowUtc);
+        if (allowed.IsFailure)
+        {
+            return allowed.Error;
+        }
+
+        var registration = Partner.Register(user.Id, user.PhoneNumber, command.FullName, command.Capabilities, nowUtc);
         if (registration.IsFailure)
         {
             return registration.Error;

@@ -93,6 +93,12 @@ public sealed class Order : AggregateRoot
             return CustomerErrors.Suspended;
         }
 
+        // Buying from yourself would be an easy way to fake sales and, later, reviews.
+        if (customer.UserId == seller.UserId)
+        {
+            return OrderErrors.OwnShop;
+        }
+
         if (lines.Count == 0)
         {
             return OrderErrors.Empty;

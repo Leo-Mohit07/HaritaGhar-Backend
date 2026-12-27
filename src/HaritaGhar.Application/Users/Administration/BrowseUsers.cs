@@ -8,13 +8,13 @@ namespace HaritaGhar.Application.Users.Administration;
 
 // The list masks phone numbers, because nobody needs hundreds of them at once. Opening one account shows
 // the full number and is recorded in the audit log.
-public sealed record UserSummaryResponse(Guid Id, string? Name, string? PhoneNumber, string Role, string Status, DateTime CreatedAtUtc, DateTime? LastSignInAtUtc);
+public sealed record UserSummaryResponse(Guid Id, string? Name, string? PhoneNumber, IReadOnlyList<string> Roles, string Status, DateTime CreatedAtUtc, DateTime? LastSignInAtUtc);
 
 public sealed record UserDetailResponse(
     Guid Id,
     string? Name,
     string? PhoneNumber,
-    string Role,
+    IReadOnlyList<string> Roles,
     string Status,
     DateTime CreatedAtUtc,
     DateTime? LastSignInAtUtc,

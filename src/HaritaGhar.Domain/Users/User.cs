@@ -22,7 +22,7 @@ public sealed class User : AggregateRoot
     {
         PhoneNumber = phoneNumber;
         Email = email;
-        Role = role;
+        Roles = [role];
         Status = UserStatus.PendingVerification;
         CreatedAtUtc = nowUtc;
         UpdatedAtUtc = nowUtc;
@@ -63,7 +63,8 @@ public sealed class User : AggregateRoot
     // Access tokens issued before this moment no longer work for staff.
     public DateTime? SessionsRevokedAtUtc { get; private set; }
 
-    public UserRole Role { get; private set; }
+    // Customer, Partner or both; or a single staff role. Never a mix, so a phone code can never open an admin account.
+    public List<UserRole> Roles { get; private set; } = [];
 
     public UserStatus Status { get; private set; }
 
@@ -79,7 +80,11 @@ public sealed class User : AggregateRoot
 
     public IReadOnlyCollection<Device> Devices => _devices.AsReadOnly();
 
-    public bool IsAdmin => Role is UserRole.Admin or UserRole.SuperAdmin;
+    public bool IsAdmin => Has(UserRole.Admin) || IsSuperAdmin;
+
+    public bool IsSuperAdmin => Has(UserRole.SuperAdmin);
+
+    public bool Has(UserRole role) => Roles.Contains(role);
 
     // Phone sign up is only for the marketplace roles. Admin accounts are created deliberately with
     // an email and password so a leaked OTP can never produce an admin.
@@ -110,7 +115,7 @@ public sealed class User : AggregateRoot
             Status = UserStatus.Active
         };
 
-        user.RaiseDomainEvent(new UserRegisteredDomainEvent(user.Id, user.Role));
+        user.RaiseDomainEvent(new UserRegisteredDomainEvent(user.Id, UserRole.SuperAdmin));
         return user;
     }
 
@@ -118,14 +123,17 @@ public sealed class User : AggregateRoot
     public static User CreateStaff(string name, Email email, Guid? staffRoleId, string temporaryPasswordHash, DateTime nowUtc)
     {
         var user = CreateSuperAdmin(email, temporaryPasswordHash, nowUtc);
-        user.Role = staffRoleId is null ? UserRole.SuperAdmin : UserRole.Admin;
+        var role = StaffRoleFor(staffRoleId);
+        user.Roles = [role];
         user.ClearDomainEvents();
-        user.RaiseDomainEvent(new UserRegisteredDomainEvent(user.Id, user.Role));
+        user.RaiseDomainEvent(new UserRegisteredDomainEvent(user.Id, role));
         user.StaffName = name.Trim();
         user.StaffRoleId = staffRoleId;
         user.TemporaryPasswordExpiresAtUtc = nowUtc.Add(TemporaryPasswordLifetime);
         return user;
     }
+
+    private static UserRole StaffRoleFor(Guid? staffRoleId) => staffRoleId is null ? UserRole.SuperAdmin : UserRole.Admin;
 
     public bool IsLockedAt(DateTime nowUtc) => LockedUntilUtc > nowUtc;
 
@@ -138,7 +146,7 @@ public sealed class User : AggregateRoot
         }
 
         StaffRoleId = staffRoleId;
-        Role = staffRoleId is null ? UserRole.SuperAdmin : UserRole.Admin;
+        Roles = [StaffRoleFor(staffRoleId)];
         RevokeAllSessions("Staff role changed.", nowUtc);
         return Result.Success();
     }
@@ -236,6 +244,62 @@ public sealed class User : AggregateRoot
         _ => UserErrors.AccountNotVerified
     };
 
+    // Lets someone who only sold start buying. Their sessions stay, they just gain the customer side.
+    public Result BecomeCustomer(DateTime nowUtc) => AddRole(UserRole.Customer, nowUtc);
+
+    // Lets a customer start selling. From here on the account can act on jobs and payouts, so the one device
+    // rule for partners applies at once: every device except the one asking is signed out.
+    public Result BecomePartner(Guid? currentSessionId, DateTime nowUtc)
+    {
+        if (Has(UserRole.Partner))
+        {
+            return Result.Success();
+        }
+
+        var added = AddRole(UserRole.Partner, nowUtc);
+        if (added.IsSuccess)
+        {
+            // The session may have been refreshed since the access token was issued, but the device is the same.
+            var currentDevice = _refreshTokens.FirstOrDefault(token => token.Id == currentSessionId)?.DeviceFingerprint;
+            EndSessionsOnOtherDevices(currentDevice, nowUtc);
+        }
+
+        return added;
+    }
+
+    private Result AddRole(UserRole role, DateTime nowUtc)
+    {
+        if (IsAdmin)
+        {
+            return UserErrors.StaffCannotTrade;
+        }
+
+        // A suspended person can hold a working access token for a few more minutes. It must not gain them anything.
+        var canSignIn = EnsureCanSignIn();
+        if (canSignIn.IsFailure)
+        {
+            return canSignIn;
+        }
+
+        if (Has(role))
+        {
+            return Result.Success();
+        }
+
+        Roles = [.. Roles.Append(role).Order()];
+        UpdatedAtUtc = nowUtc;
+        RaiseDomainEvent(new UserRoleAddedDomainEvent(Id, role));
+        return Result.Success();
+    }
+
+    private void EndSessionsOnOtherDevices(string? deviceFingerprint, DateTime nowUtc)
+    {
+        foreach (var token in _refreshTokens.Where(token => token.IsActiveAt(nowUtc) && token.DeviceFingerprint != deviceFingerprint))
+        {
+            token.Revoke(nowUtc);
+        }
+    }
+
     // Starts a new session on a device. Partners are limited to one active device because they act on
     // jobs and payouts; letting an old phone stay signed in is how accounts get shared or hijacked.
     public RefreshToken StartSession(
@@ -250,12 +314,9 @@ public sealed class User : AggregateRoot
     {
         UpsertDevice(deviceFingerprint, platform, pushToken, appVersion, nowUtc);
 
-        if (Role == UserRole.Partner)
+        if (Has(UserRole.Partner))
         {
-            foreach (var token in _refreshTokens.Where(t => t.IsActiveAt(nowUtc) && t.DeviceFingerprint != deviceFingerprint))
-            {
-                token.Revoke(nowUtc);
-            }
+            EndSessionsOnOtherDevices(deviceFingerprint, nowUtc);
         }
 
         var refreshToken = new RefreshToken(Id, refreshTokenHash, nowUtc.Add(refreshLifetime), deviceFingerprint, ipAddress, nowUtc);
@@ -279,6 +340,13 @@ public sealed class User : AggregateRoot
         var existing = _refreshTokens.FirstOrDefault(t => t.TokenHash == presentedTokenHash);
 
         if (existing is null)
+        {
+            return UserErrors.RefreshTokenInvalid;
+        }
+
+        // Ended by us, not swapped for a new one: a signed-out phone that has not noticed yet. Treating it as
+        // theft would let a partner's old phone sign out the new one.
+        if (existing is { IsRevoked: true, ReplacedByTokenId: null })
         {
             return UserErrors.RefreshTokenInvalid;
         }

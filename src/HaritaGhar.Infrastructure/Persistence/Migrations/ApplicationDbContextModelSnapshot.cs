@@ -2199,11 +2199,10 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("recovery_code_hashes");
 
-                    b.Property<string>("Role")
+                    b.PrimitiveCollection<string[]>("Roles")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("role");
+                        .HasColumnType("text[]")
+                        .HasColumnName("roles");
 
                     b.Property<DateTime?>("SessionsRevokedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -2254,7 +2253,10 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                     b.HasIndex("StaffRoleId")
                         .HasDatabaseName("ix_users_staff_role_id");
 
-                    b.ToTable("users", "identity");
+                    b.ToTable("users", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_users_roles", "cardinality(roles) > 0 AND (roles <@ ARRAY['Customer','Partner']::text[] OR (cardinality(roles) = 1 AND roles <@ ARRAY['Admin','SuperAdmin']::text[]))");
+                        });
                 });
 
             modelBuilder.Entity("HaritaGhar.Infrastructure.Persistence.Outbox.OutboxMessage", b =>

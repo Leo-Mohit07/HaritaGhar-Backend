@@ -14,11 +14,6 @@ namespace HaritaGhar.API.Controllers;
 [Authorize(Policy = AuthorizationPolicies.Customer)]
 public sealed class CustomersController(ISender sender) : ApiControllerBase(sender)
 {
-    [HttpPost]
-    [ProducesResponseType<CustomerProfileResponse>(StatusCodes.Status201Created)]
-    public async Task<IActionResult> Create(CreateCustomerProfileRequest request, CancellationToken cancellationToken) =>
-        Created(await Sender.Send(new CreateCustomerProfileCommand(request.FullName), cancellationToken), "/api/v1/customers/me");
-
     [HttpGet]
     [ProducesResponseType<CustomerProfileResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken) =>
@@ -60,4 +55,17 @@ public sealed class CustomersController(ISender sender) : ApiControllerBase(send
         request.PostalCode,
         request.Latitude,
         request.Longitude);
+}
+
+// Separate from the rest because the caller may not have the Customer role yet: creating this profile is how an
+// account starts buying. The new role is in the access token after the next refresh.
+[Route("api/v1/customers/me")]
+[Tags("Customers")]
+[Authorize(Policy = AuthorizationPolicies.CustomerOrPartner)]
+public sealed class CustomerRegistrationController(ISender sender) : ApiControllerBase(sender)
+{
+    [HttpPost]
+    [ProducesResponseType<CustomerProfileResponse>(StatusCodes.Status201Created)]
+    public async Task<IActionResult> Create(CreateCustomerProfileRequest request, CancellationToken cancellationToken) =>
+        Created(await Sender.Send(new CreateCustomerProfileCommand(request.FullName), cancellationToken), "/api/v1/customers/me");
 }

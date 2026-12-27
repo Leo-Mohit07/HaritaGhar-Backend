@@ -112,6 +112,7 @@ internal static class ApiServiceCollectionExtensions
             .AddPolicy(AuthorizationPolicies.Admin, policy => policy.RequireRole(nameof(UserRole.Admin), nameof(UserRole.SuperAdmin)))
             .AddPolicy(AuthorizationPolicies.SuperAdmin, policy => policy.RequireRole(nameof(UserRole.SuperAdmin)))
             .AddPolicy(AuthorizationPolicies.Customer, policy => policy.RequireRole(nameof(UserRole.Customer)))
-            .AddPolicy(AuthorizationPolicies.Partner, policy => policy.RequireRole(nameof(UserRole.Partner)));
+            .AddPolicy(AuthorizationPolicies.Partner, policy => policy.RequireRole(nameof(UserRole.Partner)))
+            .AddPolicy(AuthorizationPolicies.CustomerOrPartner, policy => policy.RequireRole(nameof(UserRole.Customer), nameof(UserRole.Partner)));
     }
 }

@@ -15,8 +15,8 @@ internal sealed class StaffQueries(ApplicationDbContext dbContext) : IStaffQueri
     public async Task<StaffAccess?> GetAccessAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         var staff = await dbContext.Set<User>().AsNoTracking()
-            .Where(user => user.Id == userId && (user.Role == UserRole.Admin || user.Role == UserRole.SuperAdmin))
-            .Select(user => new { user.Status, user.Role, user.StaffRoleId, user.SessionsRevokedAtUtc })
+            .Where(user => user.Id == userId && (user.Roles.Contains(UserRole.Admin) || user.Roles.Contains(UserRole.SuperAdmin)))
+            .Select(user => new { user.Status, user.Roles, user.StaffRoleId, user.SessionsRevokedAtUtc })
             .FirstOrDefaultAsync(cancellationToken);
         if (staff is null)
         {
@@ -24,7 +24,7 @@ internal sealed class StaffQueries(ApplicationDbContext dbContext) : IStaffQueri
         }
 
         // A SuperAdmin's permissions come from the code, so a new one works before anybody grants it.
-        var isSuperAdmin = staff.Role == UserRole.SuperAdmin;
+        var isSuperAdmin = staff.Roles.Contains(UserRole.SuperAdmin);
         string[] permissions = isSuperAdmin
             ? [.. Permissions.All.Select(permission => permission.Code)]
             : await dbContext.Set<RolePermission>().AsNoTracking()
@@ -40,7 +40,7 @@ internal sealed class StaffQueries(ApplicationDbContext dbContext) : IStaffQueri
     {
         var rows = await (
             from user in dbContext.Set<User>().AsNoTracking()
-            where user.Role == UserRole.Admin || user.Role == UserRole.SuperAdmin
+            where user.Roles.Contains(UserRole.Admin) || user.Roles.Contains(UserRole.SuperAdmin)
             join role in dbContext.Set<Role>().IgnoreAutoIncludes() on user.StaffRoleId equals role.Id into roles
             from role in roles.DefaultIfEmpty()
             orderby user.CreatedAtUtc
@@ -49,7 +49,7 @@ internal sealed class StaffQueries(ApplicationDbContext dbContext) : IStaffQueri
                 user.Id,
                 user.StaffName,
                 user.Email,
-                user.Role,
+                user.Roles,
                 user.StaffRoleId,
                 RoleName = role == null ? null : role.Name,
                 user.Status,
@@ -63,7 +63,7 @@ internal sealed class StaffQueries(ApplicationDbContext dbContext) : IStaffQueri
             row.Id,
             row.StaffName,
             row.Email?.Value,
-            row.Role == UserRole.SuperAdmin,
+            row.Roles.Contains(UserRole.SuperAdmin),
             row.StaffRoleId,
             row.RoleName,
             row.Status.ToString(),

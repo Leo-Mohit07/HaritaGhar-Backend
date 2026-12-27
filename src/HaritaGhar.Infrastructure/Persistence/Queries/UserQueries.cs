@@ -11,14 +11,14 @@ namespace HaritaGhar.Infrastructure.Persistence.Queries;
 internal sealed class UserQueries(ApplicationDbContext dbContext, TimeProvider timeProvider) : IUserQueries
 {
     private IQueryable<User> CustomersAndPartners =>
-        dbContext.Set<User>().AsNoTracking().Where(user => user.Role == UserRole.Customer || user.Role == UserRole.Partner);
+        dbContext.Set<User>().AsNoTracking().Where(user => user.Roles.Contains(UserRole.Customer) || user.Roles.Contains(UserRole.Partner));
 
     public async Task<PagedResponse<UserSummaryResponse>> ListAsync(ListUsersQuery filter, CancellationToken cancellationToken = default)
     {
         var query = CustomersAndPartners;
         if (filter.Role is { } role)
         {
-            query = query.Where(user => user.Role == role);
+            query = query.Where(user => user.Roles.Contains(role));
         }
 
         if (filter.Status is { } status)
@@ -52,7 +52,7 @@ internal sealed class UserQueries(ApplicationDbContext dbContext, TimeProvider t
                 user.Id,
                 partnerNames.GetValueOrDefault(user.Id) ?? customerNames.GetValueOrDefault(user.Id),
                 user.PhoneNumber?.Masked(),
-                user.Role.ToString(),
+                [.. user.Roles.Select(role => role.ToString())],
                 user.Status.ToString(),
                 user.CreatedAtUtc,
                 user.LastSignInAtUtc))],
@@ -81,7 +81,7 @@ internal sealed class UserQueries(ApplicationDbContext dbContext, TimeProvider t
             user.Id,
             partner?.FullName ?? customer?.FullName,
             user.PhoneNumber?.Value,
-            user.Role.ToString(),
+            [.. user.Roles.Select(role => role.ToString())],
             user.Status.ToString(),
             user.CreatedAtUtc,
             user.LastSignInAtUtc,

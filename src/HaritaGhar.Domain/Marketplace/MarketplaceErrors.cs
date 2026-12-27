@@ -49,6 +49,8 @@ public static class OrderErrors
     public static readonly Error MultipleSellers = Error.Conflict(
         "Order.MultipleSellers", "All plants in one order must come from the same seller. Place a separate order for each seller.");
 
+    public static readonly Error OwnShop = Error.Conflict("Order.OwnShop", "You cannot order from your own shop.");
+
     public static readonly Error SellerUnavailable = Error.Conflict("Order.SellerUnavailable", "This seller is not taking orders right now.");
 
     public static readonly Error OutsideDeliveryArea = Error.Conflict("Order.OutsideDeliveryArea", "This seller does not deliver to the chosen address.");

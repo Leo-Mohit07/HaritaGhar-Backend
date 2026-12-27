@@ -81,6 +81,61 @@ public sealed class UserSessionTests
     }
 
     [Fact]
+    public void Customer_who_starts_selling_keeps_only_the_phone_in_hand()
+    {
+        var user = NewUser();
+        var phone = SignIn(user, "hash-1", "phone");
+        SignIn(user, "hash-2", "tablet");
+        var refreshedPhone = user.RotateRefreshToken("hash-1", "hash-3", Lifetime, "phone", "127.0.0.1", Now).Value;
+
+        user.BecomePartner(phone.Id, Now).IsSuccess.ShouldBeTrue();
+
+        user.Roles.ShouldBe([UserRole.Customer, UserRole.Partner]);
+        user.RefreshTokens.Where(token => token.IsActiveAt(Now)).ShouldHaveSingleItem().ShouldBe(refreshedPhone);
+        user.DomainEvents.OfType<UserRoleAddedDomainEvent>().ShouldHaveSingleItem().Role.ShouldBe(UserRole.Partner);
+    }
+
+    [Fact]
+    public void Old_phone_that_was_signed_out_does_not_sign_out_the_new_one()
+    {
+        var partner = NewUser(UserRole.Partner);
+        SignIn(partner, "hash-1", "old-phone");
+        var newPhone = SignIn(partner, "hash-2", "new-phone");
+
+        partner.RotateRefreshToken("hash-1", "hash-3", Lifetime, "old-phone", "127.0.0.1", Now).Error.ShouldBe(UserErrors.RefreshTokenInvalid);
+
+        newPhone.IsActiveAt(Now).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Partner_who_starts_buying_stays_signed_in_and_repeating_it_changes_nothing()
+    {
+        var partner = NewUser(UserRole.Partner);
+        var phone = SignIn(partner, "hash-1", "phone");
+
+        partner.BecomeCustomer(Now).IsSuccess.ShouldBeTrue();
+        partner.BecomeCustomer(Now).IsSuccess.ShouldBeTrue();
+
+        partner.Roles.ShouldBe([UserRole.Customer, UserRole.Partner]);
+        phone.IsActiveAt(Now).ShouldBeTrue();
+        partner.DomainEvents.OfType<UserRoleAddedDomainEvent>().ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public void Staff_and_suspended_accounts_cannot_gain_a_marketplace_role()
+    {
+        var staff = User.CreateSuperAdmin(Email.Create("owner@example.com").Value, "hash", Now);
+        staff.BecomeCustomer(Now).Error.ShouldBe(UserErrors.StaffCannotTrade);
+        staff.BecomePartner(null, Now).Error.ShouldBe(UserErrors.StaffCannotTrade);
+        staff.Roles.ShouldBe([UserRole.SuperAdmin]);
+
+        var suspended = NewUser();
+        suspended.Suspend("Fraud review", Guid.NewGuid(), Now);
+        suspended.BecomePartner(null, Now).Error.ShouldBe(UserErrors.AccountSuspended);
+        suspended.Roles.ShouldBe([UserRole.Customer]);
+    }
+
+    [Fact]
     public void Suspended_user_cannot_refresh()
     {
         var user = NewUser();

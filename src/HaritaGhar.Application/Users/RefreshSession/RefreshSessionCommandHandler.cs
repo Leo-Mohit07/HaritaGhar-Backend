@@ -29,7 +29,7 @@ internal sealed class RefreshSessionCommandHandler(
         var rotation = user.RotateRefreshToken(
             presentedHash,
             replacement.TokenHash,
-            tokenService.GetRefreshTokenLifetime(user.Role),
+            tokenService.GetRefreshTokenLifetime(user),
             command.DeviceFingerprint,
             command.IpAddress,
             nowUtc);
@@ -43,7 +43,7 @@ internal sealed class RefreshSessionCommandHandler(
             return rotation.Error;
         }
 
-        var accessToken = tokenService.CreateAccessToken(user);
+        var accessToken = tokenService.CreateAccessToken(user, rotation.Value);
 
         return new AuthTokenResponse(
             accessToken.Token,
@@ -51,7 +51,7 @@ internal sealed class RefreshSessionCommandHandler(
             replacement.RawToken,
             rotation.Value.ExpiresAtUtc,
             user.Id,
-            user.Role.ToString(),
+            [.. user.Roles.Select(role => role.ToString())],
             IsNewUser: false);
     }
 }

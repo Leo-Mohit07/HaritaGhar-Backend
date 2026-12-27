@@ -24,7 +24,7 @@ internal sealed class UserRepository(ApplicationDbContext dbContext) : IUserRepo
         UsersWithSessions.FirstOrDefaultAsync(user => user.RefreshTokens.Any(token => token.TokenHash == tokenHash), cancellationToken);
 
     public Task<bool> AnyAdminExistsAsync(CancellationToken cancellationToken = default) =>
-        dbContext.Set<User>().AnyAsync(user => user.Role == UserRole.Admin || user.Role == UserRole.SuperAdmin, cancellationToken);
+        dbContext.Set<User>().AnyAsync(user => user.Roles.Contains(UserRole.Admin) || user.Roles.Contains(UserRole.SuperAdmin), cancellationToken);
 
     public Task RecordFailedSignInAsync(Guid userId, DateTime nowUtc, CancellationToken cancellationToken = default)
     {

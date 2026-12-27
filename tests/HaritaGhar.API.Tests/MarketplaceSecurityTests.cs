@@ -1,4 +1,5 @@
 using System.Net;
+using Npgsql;
 
 namespace HaritaGhar.API.Tests;
 
@@ -125,6 +126,90 @@ public sealed class MarketplaceSecurityTests(ApiFixture fixture) : IClassFixture
         // Belagavi is in Karnataka but close enough to pass the distance check; the PIN code is Maharashtra's.
         (await OrderToAsync("Belagavi")).ShouldFail(HttpStatusCode.Conflict, "Order.AddressCityMismatch");
         (await OrderToAsync("Kolhapur")).ShouldSucceed();
+    }
+
+    private static async Task<Guid> PublishPlantAsync(ApiSession seller)
+    {
+        var plant = (await seller.PostAsync("partners/me/plants", new
+        {
+            plant = new
+            {
+                name = "Neem", description = "Neem sapling.", category = "Medicinal", sunlight = "FullSun", watering = "Daily",
+                priceInPaise = 9900, photoUrls = new[] { "https://files.example.com/neem.jpg" }
+            },
+            stockQuantity = 5
+        })).ShouldSucceed();
+        var plantId = plant.Get<Guid>("id");
+        (await seller.PostAsync($"partners/me/plants/{plantId}/publish")).ShouldSucceed();
+        return plantId;
+    }
+
+    [Fact]
+    public async Task Seller_can_buy_from_others_with_the_same_number_but_not_from_themselves()
+    {
+        RequireDocker();
+        var (farmer, _) = await ActiveSellerAsync("+919000000010");
+        var (nursery, _) = await ActiveSellerAsync("+919000000011");
+        var ownPlant = await PublishPlantAsync(farmer);
+        var otherPlant = await PublishPlantAsync(nursery);
+
+        // Choosing the customer app at sign-in is not enough; the profile is what adds the role.
+        await farmer.SignInByPhoneAsync("+919000000010", "Customer");
+        farmer.Roles.ShouldBe(["Partner"]);
+        (await farmer.GetAsync("customers/me")).Status.ShouldBe(HttpStatusCode.Forbidden);
+
+        (await farmer.PostAsync("customers/me", new { fullName = "Ravi More" })).ShouldSucceed();
+        await farmer.RefreshAsync();
+        farmer.Roles.ShouldBe(["Customer", "Partner"]);
+
+        (await farmer.PostAsync("customers/me/addresses", new
+        {
+            label = "Farm", type = "Home", line1 = "12 Station Road", city = "Kolhapur", cityId = await CityIdAsync("Kolhapur"),
+            postalCode = "416001", latitude = 16.70m, longitude = 74.23m
+        })).ShouldSucceed();
+        var addressId = await fixture.SqlAsync("SELECT id FROM customers.customer_addresses WHERE label = 'Farm'");
+        object OrderFor(Guid plantId) => new { requestId = Guid.NewGuid(), addressId, items = new[] { new { plantId, quantity = 1 } } };
+
+        (await farmer.PostAsync("orders", OrderFor(ownPlant))).ShouldFail(HttpStatusCode.Conflict, "Order.OwnShop");
+        (await farmer.PostAsync("orders", OrderFor(otherPlant))).ShouldSucceed();
+        (await farmer.GetAsync("partners/me")).ShouldSucceed().Get<string>("status").ShouldBe("Active");
+
+        foreach (var role in new[] { "Customer", "Partner" })
+        {
+            var found = (await fixture.Owner.GetAsync($"admin/users?role={role}&phoneNumber=%2B919000000010")).ShouldSucceed();
+            found.Body!["items"]!.AsArray().ShouldHaveSingleItem()!["roles"]!.AsArray().Count.ShouldBe(2);
+        }
+
+        (await fixture.Owner.GetAsync("admin/users?role=Customer&phoneNumber=%2B919000000011")).ShouldSucceed().Body!["items"]!.AsArray().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Customer_who_starts_selling_is_signed_out_on_other_devices()
+    {
+        RequireDocker();
+        const string phone = "+919000000012";
+        var tablet = fixture.NewSession();
+        await tablet.SignInByPhoneAsync(phone, "Customer", device: "tablet");
+        var customer = fixture.NewSession();
+        await customer.SignInByPhoneAsync(phone, "Customer");
+
+        (await customer.PostAsync("partners/me", new { fullName = "Asha Patil", capabilities = new[] { "PlantSeller" } })).ShouldSucceed();
+
+        (await tablet.TryRefreshAsync()).ShouldFail(HttpStatusCode.Unauthorized, "Auth.RefreshTokenInvalid");
+        await customer.RefreshAsync();
+        customer.Roles.ShouldBe(["Customer", "Partner"]);
+        (await customer.GetAsync("partners/me")).ShouldSucceed().Get<string>("status").ShouldNotBe("Active");
+    }
+
+    [Fact]
+    public async Task Staff_cannot_buy_or_sell_and_the_database_refuses_a_mix_of_roles()
+    {
+        RequireDocker();
+        (await fixture.Owner.PostAsync("customers/me", new { fullName = "Owner" })).Status.ShouldBe(HttpStatusCode.Forbidden);
+        (await fixture.Owner.PostAsync("partners/me", new { fullName = "Owner", capabilities = new[] { "PlantSeller" } })).Status.ShouldBe(HttpStatusCode.Forbidden);
+
+        await Should.ThrowAsync<PostgresException>(() => fixture.SqlAsync(
+            $"UPDATE identity.users SET roles = ARRAY['Customer','Admin'] WHERE id = '{fixture.Owner.UserId}'"));
     }
 
     [Fact]

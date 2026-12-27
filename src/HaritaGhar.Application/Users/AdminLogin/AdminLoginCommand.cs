@@ -54,7 +54,7 @@ internal sealed class AdminLoginCommandHandler(
         var refreshToken = tokenService.GenerateRefreshToken();
         var session = user.StartSession(
             refreshToken.TokenHash,
-            tokenService.GetRefreshTokenLifetime(user.Role),
+            tokenService.GetRefreshTokenLifetime(user),
             command.DeviceFingerprint,
             DevicePlatform.Web,
             pushToken: null,
@@ -65,8 +65,8 @@ internal sealed class AdminLoginCommandHandler(
         activity.Record(user, "SignIn", command.IpAddress);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var accessToken = tokenService.CreateAccessToken(user);
+        var accessToken = tokenService.CreateAccessToken(user, session);
         return new AuthTokenResponse(
-            accessToken.Token, accessToken.ExpiresAtUtc, refreshToken.RawToken, session.ExpiresAtUtc, user.Id, user.Role.ToString(), IsNewUser: false);
+            accessToken.Token, accessToken.ExpiresAtUtc, refreshToken.RawToken, session.ExpiresAtUtc, user.Id, [.. user.Roles.Select(role => role.ToString())], IsNewUser: false);
     }
 }

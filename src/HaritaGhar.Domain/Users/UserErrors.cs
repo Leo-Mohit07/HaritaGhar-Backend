@@ -55,6 +55,9 @@ public static class UserErrors
     public static readonly Error RoleNotAllowedForPhoneSignUp =
         Error.Validation("Auth.InvalidRole", "Only Customer or Partner accounts can sign up with a phone number.");
 
+    public static readonly Error StaffCannotTrade =
+        Error.Forbidden("Auth.StaffCannotTrade", "Staff accounts cannot buy or sell. Sign in with a phone number instead.");
+
     public static readonly Error RefreshTokenInvalid = Error.Unauthorized("Auth.RefreshTokenInvalid", "Invalid refresh token.");
 
     public static readonly Error RefreshTokenExpired = Error.Unauthorized("Auth.RefreshTokenExpired", "Session expired. Please sign in again.");

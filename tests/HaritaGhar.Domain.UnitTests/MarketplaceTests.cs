@@ -86,6 +86,18 @@ public sealed class MarketplaceTests
     }
 
     [Fact]
+    public void Seller_cannot_order_from_their_own_shop()
+    {
+        var plant = Plant(stock: 10);
+        var sellerAsCustomer = Customer.Create(_seller.UserId, _seller.PhoneNumber, "Ravi More", Now);
+        var address = sellerAsCustomer.AddAddress(
+            new AddressDetails("Home", AddressType.Home, "12 MG Road", null, null, "Pune", Guid.NewGuid(), "411001", Pune), false, Now).Value;
+
+        Order.Place(Guid.NewGuid(), sellerAsCustomer, _seller, address, false, [new OrderLine(plant, null, 1)], Now).Error.ShouldBe(OrderErrors.OwnShop);
+        plant.StockQuantity.ShouldBe(10);
+    }
+
+    [Fact]
     public void Placing_an_order_reserves_stock_and_waits_for_payment()
     {
         var plant = Plant(stock: 10, taxRule: null);

@@ -99,7 +99,7 @@ internal sealed class StaffAuthority(IStaffAccessProvider accessProvider, IRoleR
             return UserErrors.CannotManageSelf;
         }
 
-        return staff.Role == UserRole.Admin && staff.StaffRoleId is null
+        return !staff.IsSuperAdmin && staff.StaffRoleId is null
             ? Result.Success()
             : await EnsureCanAssignAsync(staff.StaffRoleId, cancellationToken);
     }

@@ -17,10 +17,9 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : IC
             ? id
             : throw new InvalidOperationException("The current request has no authenticated user.");
 
-    public UserRole Role =>
-        Enum.TryParse<UserRole>(Principal?.FindFirstValue(ClaimTypes.Role), out var role)
-            ? role
-            : throw new InvalidOperationException("The current request has no role claim.");
+    public bool IsStaff => Principal is { } user && (user.IsInRole(nameof(UserRole.Admin)) || user.IsInRole(nameof(UserRole.SuperAdmin)));
+
+    public Guid? SessionId => Guid.TryParse(Principal?.FindFirstValue(JwtRegisteredClaimNames.Sid), out var id) ? id : null;
 
     public string? IpAddress => httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 }
