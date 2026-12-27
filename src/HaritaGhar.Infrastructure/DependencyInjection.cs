@@ -11,16 +11,20 @@ using HaritaGhar.Domain.Partners;
 using HaritaGhar.Domain.Taxes;
 using HaritaGhar.Domain.Users;
 using HaritaGhar.Infrastructure.Authentication;
+using HaritaGhar.Infrastructure.Messaging;
 using HaritaGhar.Infrastructure.Notifications;
 using HaritaGhar.Infrastructure.Persistence;
 using HaritaGhar.Infrastructure.Persistence.Interceptors;
+using HaritaGhar.Infrastructure.Persistence.Outbox;
 using HaritaGhar.Infrastructure.Persistence.Queries;
 using HaritaGhar.Infrastructure.Persistence.Repositories;
 using HaritaGhar.Infrastructure.Persistence.Seeding;
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -35,6 +39,7 @@ public static class DependencyInjection
         services.AddAuthenticationServices(configuration);
         services.AddNotifications(configuration);
         services.AddCaching(configuration);
+        services.AddMessaging(configuration);
 
         return services;
     }
@@ -132,6 +137,51 @@ public static class DependencyInjection
         services.AddHttpClient<StartMessagingSmsSender>(client => client.Timeout = TimeSpan.FromSeconds(10));
 
         services.AddScoped<IOtpSender, OtpSender>();
+
+        return services;
+    }
+
+    private static IServiceCollection AddMessaging(this IServiceCollection services, IConfiguration configuration)
+    {
+        var rabbitMqSection = configuration.GetSection(RabbitMqOptions.SectionName);
+        services.AddValidatedOptions<RabbitMqOptions, RabbitMqOptionsValidator>(rabbitMqSection);
+        services.AddValidatedOptions<OutboxOptions, OutboxOptionsValidator>(configuration.GetSection(OutboxOptions.SectionName));
+        services.AddHostedService<OutboxPublisherService>();
+
+        if (rabbitMqSection.Get<RabbitMqOptions>() is not { IsConfigured: true })
+        {
+            return services;
+        }
+
+        services.AddScoped<OutboxProcessor>();
+
+        services.AddMassTransit(bus =>
+        {
+            // On by default, it reports usage data to the MassTransit vendor.
+            bus.DisableUsageTelemetry();
+
+            // The outbox absorbs a RabbitMQ outage, so the worst we report is Degraded (still HTTP 200).
+            // Unhealthy would make the load balancer take down an API that can still serve every request.
+            bus.ConfigureHealthCheckOptions(health => health.MinimalFailureStatus = HealthStatus.Degraded);
+
+            bus.UsingRabbitMq((context, rabbitMq) =>
+            {
+                var options = context.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
+
+                rabbitMq.Host(options.Host, options.Port, options.VirtualHost, host =>
+                {
+                    host.Username(options.Username);
+                    host.Password(options.Password);
+
+                    if (options.UseTls)
+                    {
+                        host.UseSsl(ssl => ssl.ServerName = options.Host);
+                    }
+                });
+
+                rabbitMq.ConfigureEndpoints(context);
+            });
+        });
 
         return services;
     }

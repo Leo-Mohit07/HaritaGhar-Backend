@@ -20,7 +20,7 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
 
         builder.Property(message => message.Content).HasColumnType("jsonb").IsRequired();
 
-        builder.Property(message => message.Error).HasMaxLength(4000);
+        builder.Property(message => message.Error).HasMaxLength(OutboxMessage.MaxErrorLength);
 
         // The publisher only ever polls for pending rows in arrival order. A partial index keeps that
         // query cheap even after millions of processed rows have piled up in the table.
