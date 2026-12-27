@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Customers;
 using HaritaGhar.Domain.Partners;
+using HaritaGhar.Domain.Payments;
 using HaritaGhar.Domain.Taxes;
 
 namespace HaritaGhar.Domain.Marketplace;
@@ -157,8 +158,19 @@ public sealed class Order : AggregateRoot
         return order;
     }
 
-    // The entry point for the payments module: call it once the provider has verified that Total was
-    // paid. A payment that arrives after the order expired or was cancelled fails here, because the stock
+    // Checked before sending a customer to the payment page, so nobody starts paying for stock that is about
+    // to go back on sale.
+    public Result EnsureCanStartPayment(DateTime nowUtc)
+    {
+        if (Status != OrderStatus.AwaitingPayment)
+        {
+            return OrderErrors.NotAwaitingPayment;
+        }
+
+        return nowUtc < PaymentDueAtUtc ? Result.Success() : PaymentErrors.WindowClosed;
+    }
+
+    // Called by Payment.Settle once the provider has verified that Total was paid. A payment that arrives after the order expired or was cancelled fails here, because the stock
     // may already be sold to someone else, and has to be refunded by the caller.
     public Result ConfirmPayment(DateTime nowUtc)
     {
