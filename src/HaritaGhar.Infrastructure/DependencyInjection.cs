@@ -3,10 +3,16 @@ using HaritaGhar.Application.Abstractions.Authentication;
 using HaritaGhar.Application.Abstractions.Notifications;
 using HaritaGhar.Application.Abstractions.Payments;
 using HaritaGhar.Application.Abstractions.Persistence;
+using HaritaGhar.Application.Abstractions.Security;
+using HaritaGhar.Application.Abstractions.Storage;
+using HaritaGhar.Application.Auditing;
 using HaritaGhar.Application.Locations;
 using HaritaGhar.Application.Marketplace;
 using HaritaGhar.Application.Partners;
 using HaritaGhar.Application.Payments;
+using HaritaGhar.Application.Staff;
+using HaritaGhar.Application.Users.Administration;
+using HaritaGhar.Domain.Auditing;
 using HaritaGhar.Domain.Authorization;
 using HaritaGhar.Domain.Commissions;
 using HaritaGhar.Domain.Customers;
@@ -27,6 +33,7 @@ using HaritaGhar.Infrastructure.Persistence.Outbox;
 using HaritaGhar.Infrastructure.Persistence.Queries;
 using HaritaGhar.Infrastructure.Persistence.Repositories;
 using HaritaGhar.Infrastructure.Persistence.Seeding;
+using HaritaGhar.Infrastructure.Security;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
@@ -114,6 +121,11 @@ public static class DependencyInjection
         services.AddScoped<IKycRequirementRepository, KycRequirementRepository>();
         services.AddScoped<ICommissionRateRepository, CommissionRateRepository>();
         services.AddScoped<IPartnerQueries, PartnerQueries>();
+        services.AddScoped<IKycFileStore, KycFileStore>();
+        services.AddScoped<IStaffQueries, StaffQueries>();
+        services.AddScoped<IUserQueries, UserQueries>();
+        services.AddScoped<IAuditLog, AuditLog>();
+        services.AddScoped<IAuditQueries, AuditQueries>();
         services.AddScoped<ILocationQueries, LocationQueries>();
         services.AddScoped<IPlantListingRepository, PlantListingRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
@@ -139,6 +151,10 @@ public static class DependencyInjection
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<IOtpGenerator, OtpGenerator>();
+
+        services.AddValidatedOptions<EncryptionOptions, EncryptionOptionsValidator>(configuration.GetSection(EncryptionOptions.SectionName));
+        services.AddSingleton<IDataProtector, AesDataProtector>();
+        services.AddSingleton<ITotpService, TotpService>();
 
         return services;
     }

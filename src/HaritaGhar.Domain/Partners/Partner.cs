@@ -10,6 +10,7 @@ public sealed class Partner : AggregateRoot
     public const int NameMaxLength = 100;
     public const int BusinessNameMaxLength = 150;
     public const int DescriptionMaxLength = 1000;
+    public const int UrlMaxLength = 1000;
 
     // Two blocks a day (morning and evening) across a week is plenty; the cap stops a buggy client from
     // writing thousands of entries into the JSON column.
@@ -58,6 +59,9 @@ public sealed class Partner : AggregateRoot
     public Guid? CityId { get; private set; }
 
     public PartnerStatus Status { get; private set; }
+
+    // Why an approved partner is back in verification, for the partner and for the admin who looks again.
+    public string? ReviewReason { get; private set; }
 
     public DateTime CreatedAtUtc { get; private set; }
 
@@ -123,8 +127,25 @@ public sealed class Partner : AggregateRoot
             return PartnerErrors.NoCapabilities;
         }
 
-        FullName = fullName.Trim();
-        BusinessName = businessName?.Trim();
+        // Approval was given to this name and these activities. Without a second look, an approved gardener
+        // could turn into a nursery with someone else's name.
+        var newName = fullName.Trim();
+        var newBusinessName = string.IsNullOrWhiteSpace(businessName) ? null : businessName.Trim();
+        if (newName != FullName)
+        {
+            SendBackToReview("The partner's name changed.", nowUtc);
+        }
+        else if (newBusinessName != BusinessName)
+        {
+            SendBackToReview("The business name changed.", nowUtc);
+        }
+        else if ((capabilities & ~Capabilities) != 0)
+        {
+            SendBackToReview("The partner added a new type of work.", nowUtc);
+        }
+
+        FullName = newName;
+        BusinessName = newBusinessName;
         Description = description?.Trim();
         Email = email;
         ProfilePhotoUrl = profilePhotoUrl;
@@ -136,16 +157,19 @@ public sealed class Partner : AggregateRoot
         return Result.Success();
     }
 
-    // Re-uploading the same document type is allowed (for example after a rejection); the history is
-    // kept so admins can compare versions.
-    public Result<PartnerDocument> SubmitDocument(DocumentType documentType, string fileUrl, DateTime nowUtc)
+    // Re-uploading the same document type is allowed (for example after a rejection), and reviewed versions
+    // are kept so admins can compare. A version nobody has reviewed yet is replaced, which also stops
+    // anyone from filling our storage with uploads.
+    public Result<PartnerDocument> SubmitDocument(DocumentType documentType, string contentType, int sizeBytes, DateTime nowUtc)
     {
         if (Status == PartnerStatus.Suspended)
         {
             return PartnerErrors.Suspended;
         }
 
-        var document = new PartnerDocument(Id, documentType, fileUrl, nowUtc);
+        _documents.RemoveAll(existing => existing.DocumentType == documentType && existing.Status == DocumentStatus.Pending);
+
+        var document = new PartnerDocument(Id, documentType, contentType, sizeBytes, nowUtc);
         _documents.Add(document);
         UpdatedAtUtc = nowUtc;
         RaiseDomainEvent(new PartnerDocumentSubmittedDomainEvent(Id, document.Id, documentType));
@@ -171,7 +195,7 @@ public sealed class Partner : AggregateRoot
         return Result.Success();
     }
 
-    public Result RejectDocument(Guid documentId, string reason, Guid reviewedBy, DateTime nowUtc)
+    public Result RejectDocument(Guid documentId, string reason, Guid reviewedBy, KycPolicy policy, DateTime nowUtc)
     {
         var document = _documents.FirstOrDefault(d => d.Id == documentId);
         if (document is null)
@@ -187,6 +211,14 @@ public sealed class Partner : AggregateRoot
         document.Reject(reason, reviewedBy, nowUtc);
         UpdatedAtUtc = nowUtc;
         RaiseDomainEvent(new PartnerDocumentReviewedDomainEvent(Id, documentId, DocumentStatus.Rejected, reason));
+
+        // Only the document in hand counts. Checking all of KYC here would also close shops that were approved
+        // under older, looser rules.
+        if (policy.RequiredFor(Capabilities).Contains(document.DocumentType))
+        {
+            SendBackToReview($"The {document.DocumentType} document was rejected.", nowUtc);
+        }
+
         return Result.Success();
     }
 
@@ -199,12 +231,19 @@ public sealed class Partner : AggregateRoot
             return Result.Success();
         }
 
+        // Reinstating is the way back from a suspension, so it stays a separate, visible decision.
+        if (Status == PartnerStatus.Suspended)
+        {
+            return PartnerErrors.Suspended;
+        }
+
         if (!IsKycComplete(policy))
         {
             return PartnerErrors.KycIncomplete;
         }
 
         Status = PartnerStatus.Active;
+        ReviewReason = null;
         UpdatedAtUtc = nowUtc;
         RaiseDomainEvent(new PartnerActivatedDomainEvent(Id, activatedBy));
         return Result.Success();
@@ -307,8 +346,23 @@ public sealed class Partner : AggregateRoot
             return PartnerErrors.NotSuspended;
         }
 
-        Status = IsKycComplete(policy) ? PartnerStatus.Active : PartnerStatus.PendingVerification;
+        Status = IsKycComplete(policy) && ReviewReason is null ? PartnerStatus.Active : PartnerStatus.PendingVerification;
         UpdatedAtUtc = nowUtc;
         return Result.Success();
+    }
+
+    // Closes the shop until an admin activates it again. Orders that are already placed carry on.
+    private void SendBackToReview(string reason, DateTime nowUtc)
+    {
+        if (Status != PartnerStatus.Active)
+        {
+            return;
+        }
+
+        Status = PartnerStatus.PendingVerification;
+        IsAcceptingWork = false;
+        ReviewReason = reason;
+        UpdatedAtUtc = nowUtc;
+        RaiseDomainEvent(new PartnerSentBackToReviewDomainEvent(Id, reason));
     }
 }

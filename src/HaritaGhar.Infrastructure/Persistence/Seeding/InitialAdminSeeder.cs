@@ -49,7 +49,7 @@ internal sealed class InitialAdminSeeder(
             return;
         }
 
-        var admin = User.CreateAdmin(email.Value, passwordHasher.Hash(settings.Password), UserRole.SuperAdmin, timeProvider.GetUtcNow().UtcDateTime);
+        var admin = User.CreateSuperAdmin(email.Value, passwordHasher.Hash(settings.Password), timeProvider.GetUtcNow().UtcDateTime);
         userRepository.Add(admin);
         await dbContext.SaveChangesAsync(cancellationToken);
 

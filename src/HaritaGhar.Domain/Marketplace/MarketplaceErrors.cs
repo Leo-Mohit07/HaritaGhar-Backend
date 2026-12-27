@@ -59,7 +59,7 @@ public static class OrderErrors
     public static readonly Error CityNotServed = Error.Conflict("Order.CityNotServed", "We are not delivering in this city right now.");
 
     public static readonly Error AddressCityMismatch = Error.Conflict(
-        "Order.AddressCityMismatch", "The city chosen for this address does not match its location on the map. Correct the address and try again.");
+        "Order.AddressCityMismatch", "The city chosen for this address does not match its PIN code or its location on the map. Correct the address and try again.");
 
     public static readonly Error UnpaidOrderExists = Error.Conflict(
         "Order.UnpaidOrderExists", "You already have an unpaid order with this seller. Pay for it or cancel it before placing another.");

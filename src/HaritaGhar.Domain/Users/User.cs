@@ -7,6 +7,13 @@ namespace HaritaGhar.Domain.Users;
 // marketplace data such as addresses or KYC documents.
 public sealed class User : AggregateRoot
 {
+    public const int StaffNameMaxLength = 100;
+    public const int MaxFailedSignIns = 5;
+    public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+
+    // Long enough to reach a new colleague over a weekend, short enough that a forgotten one is harmless.
+    public static readonly TimeSpan TemporaryPasswordLifetime = TimeSpan.FromDays(3);
+
     private readonly List<RefreshToken> _refreshTokens = [];
     private readonly List<Device> _devices = [];
 
@@ -30,6 +37,31 @@ public sealed class User : AggregateRoot
     public Email? Email { get; private set; }
 
     public string? PasswordHash { get; private set; }
+
+    // Set only while the password is one an admin handed out. Until it is replaced it cannot open a session.
+    public DateTime? TemporaryPasswordExpiresAtUtc { get; private set; }
+
+    public string? StaffName { get; private set; }
+
+    // What an Admin may do. Null for everyone else: a SuperAdmin may do everything, others hold no permissions.
+    public Guid? StaffRoleId { get; private set; }
+
+    public int FailedSignInCount { get; private set; }
+
+    public DateTime? LockedUntilUtc { get; private set; }
+
+    // Encrypted before it gets here. Present but not enabled means the phone app was not confirmed yet.
+    public string? ProtectedTotpSecret { get; private set; }
+
+    public bool IsMfaEnabled { get; private set; }
+
+    // The time step of the last accepted code, so a code seen over someone's shoulder cannot be used again.
+    public long? LastTotpStep { get; private set; }
+
+    public List<string> RecoveryCodeHashes { get; private set; } = [];
+
+    // Access tokens issued before this moment no longer work for staff.
+    public DateTime? SessionsRevokedAtUtc { get; private set; }
 
     public UserRole Role { get; private set; }
 
@@ -69,21 +101,131 @@ public sealed class User : AggregateRoot
         return user;
     }
 
-    public static User CreateAdmin(Email email, string passwordHash, UserRole role, DateTime nowUtc)
+    // The first owner of a new installation, whose password comes from the server's own configuration.
+    public static User CreateSuperAdmin(Email email, string passwordHash, DateTime nowUtc)
     {
-        if (role is not (UserRole.Admin or UserRole.SuperAdmin))
-        {
-            throw new InvalidOperationException("CreateAdmin only accepts Admin or SuperAdmin roles.");
-        }
-
-        var user = new User(Guid.CreateVersion7(), null, email, role, nowUtc)
+        var user = new User(Guid.CreateVersion7(), null, email, UserRole.SuperAdmin, nowUtc)
         {
             PasswordHash = passwordHash,
             Status = UserStatus.Active
         };
 
-        user.RaiseDomainEvent(new UserRegisteredDomainEvent(user.Id, role));
+        user.RaiseDomainEvent(new UserRegisteredDomainEvent(user.Id, user.Role));
         return user;
+    }
+
+    // No role means a SuperAdmin. The password is temporary because whoever created the account has seen it.
+    public static User CreateStaff(string name, Email email, Guid? staffRoleId, string temporaryPasswordHash, DateTime nowUtc)
+    {
+        var user = CreateSuperAdmin(email, temporaryPasswordHash, nowUtc);
+        user.Role = staffRoleId is null ? UserRole.SuperAdmin : UserRole.Admin;
+        user.ClearDomainEvents();
+        user.RaiseDomainEvent(new UserRegisteredDomainEvent(user.Id, user.Role));
+        user.StaffName = name.Trim();
+        user.StaffRoleId = staffRoleId;
+        user.TemporaryPasswordExpiresAtUtc = nowUtc.Add(TemporaryPasswordLifetime);
+        return user;
+    }
+
+    public bool IsLockedAt(DateTime nowUtc) => LockedUntilUtc > nowUtc;
+
+    // Everything about the old role ends now, so nobody keeps working with rights they no longer have.
+    public Result ChangeStaffRole(Guid? staffRoleId, DateTime nowUtc)
+    {
+        if (!IsAdmin)
+        {
+            return UserErrors.NotStaff;
+        }
+
+        StaffRoleId = staffRoleId;
+        Role = staffRoleId is null ? UserRole.SuperAdmin : UserRole.Admin;
+        RevokeAllSessions("Staff role changed.", nowUtc);
+        return Result.Success();
+    }
+
+    public Result ResetPassword(string temporaryPasswordHash, DateTime nowUtc)
+    {
+        if (!IsAdmin)
+        {
+            return UserErrors.NotStaff;
+        }
+
+        PasswordHash = temporaryPasswordHash;
+        TemporaryPasswordExpiresAtUtc = nowUtc.Add(TemporaryPasswordLifetime);
+        ClearFailedSignIns();
+        RevokeAllSessions("Password was reset by an admin.", nowUtc);
+        return Result.Success();
+    }
+
+    public void ChangePassword(string passwordHash, DateTime nowUtc)
+    {
+        PasswordHash = passwordHash;
+        TemporaryPasswordExpiresAtUtc = null;
+        ClearFailedSignIns();
+        RevokeAllSessions("Password was changed.", nowUtc);
+    }
+
+    // Starting again replaces an unconfirmed secret, for someone who closed the page before scanning the code.
+    // An enabled one stays: otherwise a stolen password alone would be enough to move it to another phone.
+    public Result BeginMfaSetup(string protectedTotpSecret, IEnumerable<string> recoveryCodeHashes, DateTime nowUtc)
+    {
+        if (IsMfaEnabled)
+        {
+            return UserErrors.MfaAlreadyEnabled;
+        }
+
+        ProtectedTotpSecret = protectedTotpSecret;
+        RecoveryCodeHashes = [.. recoveryCodeHashes];
+        LastTotpStep = null;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
+    // The first accepted code also proves the phone app is set up, which is what switches it on.
+    public bool AcceptTotpStep(long step)
+    {
+        if (step <= LastTotpStep)
+        {
+            return false;
+        }
+
+        LastTotpStep = step;
+        IsMfaEnabled = true;
+        return true;
+    }
+
+    public bool UseRecoveryCode(string codeHash)
+    {
+        if (!IsMfaEnabled || !RecoveryCodeHashes.Contains(codeHash))
+        {
+            return false;
+        }
+
+        RecoveryCodeHashes = [.. RecoveryCodeHashes.Where(hash => hash != codeHash)];
+        return true;
+    }
+
+    // For a lost phone. The next sign-in has to set up a new one.
+    public Result ResetMfa(DateTime nowUtc)
+    {
+        if (!IsAdmin)
+        {
+            return UserErrors.NotStaff;
+        }
+
+        ProtectedTotpSecret = null;
+        IsMfaEnabled = false;
+        LastTotpStep = null;
+        RecoveryCodeHashes = [];
+        ClearFailedSignIns();
+        RevokeAllSessions("Second factor was reset by an admin.", nowUtc);
+        return Result.Success();
+    }
+
+    public void ClearFailedSignIns()
+    {
+        FailedSignInCount = 0;
+        LockedUntilUtc = null;
     }
 
     public Result EnsureCanSignIn() => Status switch
@@ -180,6 +322,7 @@ public sealed class User : AggregateRoot
             token.Revoke(nowUtc);
         }
 
+        SessionsRevokedAtUtc = nowUtc;
         UpdatedAtUtc = nowUtc;
         RaiseDomainEvent(new AllSessionsRevokedDomainEvent(Id, reason));
     }

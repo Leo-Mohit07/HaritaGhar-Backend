@@ -105,7 +105,7 @@ internal sealed class OrderItemConfiguration : IEntityTypeConfiguration<OrderIte
         builder.Property(item => item.Id).ValueGeneratedNever();
 
         builder.Property(item => item.PlantName).HasMaxLength(PlantListing.NameMaxLength).IsRequired();
-        builder.Property(item => item.PhotoUrl).HasMaxLength(PartnerDocument.UrlMaxLength);
+        builder.Property(item => item.PhotoUrl).HasMaxLength(Partner.UrlMaxLength);
         builder.Property(item => item.HsnCode).HasMaxLength(TaxRule.HsnMaxLength);
         builder.Property(item => item.UnitPrice).HasConversion(ValueConverters.Rupees).HasColumnName("unit_price_in_paise");
         builder.Property(item => item.LineTotal).HasConversion(ValueConverters.Rupees).HasColumnName("line_total_in_paise");

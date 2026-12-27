@@ -2,6 +2,8 @@ using FluentValidation;
 using HaritaGhar.Application.Abstractions.Authentication;
 using HaritaGhar.Application.Abstractions.Messaging;
 using HaritaGhar.Application.Abstractions.Persistence;
+using HaritaGhar.Application.Authorization;
+using HaritaGhar.Domain.Authorization;
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Users;
 
@@ -20,66 +22,63 @@ internal sealed class SuspendUserCommandValidator : AbstractValidator<SuspendUse
     }
 }
 
-internal sealed class SuspendUserCommandHandler(
-    IUserRepository userRepository,
-    ICurrentUser currentUser,
-    IUnitOfWork unitOfWork,
-    TimeProvider timeProvider)
-    : ICommandHandler<SuspendUserCommand>
+internal sealed class ReactivateUserCommandValidator : AbstractValidator<ReactivateUserCommand>
 {
-    private static readonly Error CannotSuspendSelf = Error.Conflict("Auth.CannotSuspendSelf", "You cannot suspend your own account.");
-
-    private static readonly Error CannotSuspendSuperAdmin =
-        Error.Forbidden("Auth.CannotSuspendSuperAdmin", "Only a SuperAdmin can suspend another SuperAdmin.");
-
-    public async Task<Result> Handle(SuspendUserCommand command, CancellationToken cancellationToken)
-    {
-        if (command.UserId == currentUser.UserId)
-        {
-            return CannotSuspendSelf;
-        }
-
-        var user = await userRepository.GetByIdAsync(command.UserId, cancellationToken);
-        if (user is null)
-        {
-            return UserErrors.NotFound;
-        }
-
-        // Without this an ordinary admin could lock the owner out of the platform.
-        if (user.Role == UserRole.SuperAdmin && currentUser.Role != UserRole.SuperAdmin)
-        {
-            return CannotSuspendSuperAdmin;
-        }
-
-        var result = user.Suspend(command.Reason, currentUser.UserId, timeProvider.GetUtcNow().UtcDateTime);
-        if (result.IsFailure)
-        {
-            return result;
-        }
-
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return Result.Success();
-    }
+    public ReactivateUserCommandValidator() => RuleFor(command => command.UserId).NotEmpty();
 }
 
-internal sealed class ReactivateUserCommandHandler(IUserRepository userRepository, IUnitOfWork unitOfWork, TimeProvider timeProvider)
-    : ICommandHandler<ReactivateUserCommand>
+// One command for every kind of account. Which permission it takes depends on whose account it is, so the
+// check is here and not only on the endpoint: someone who may stop an abusive customer must not be able to
+// lock out a colleague.
+internal sealed class UserSuspensionHandlers(
+    IUserRepository userRepository,
+    ICurrentUser currentUser,
+    IStaffAccessProvider accessProvider,
+    StaffAuthority authority,
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider)
+    : ICommandHandler<SuspendUserCommand>,
+      ICommandHandler<ReactivateUserCommand>
 {
-    public async Task<Result> Handle(ReactivateUserCommand command, CancellationToken cancellationToken)
+    private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
+
+    public Task<Result> Handle(SuspendUserCommand command, CancellationToken cancellationToken) =>
+        ChangeAsync(command.UserId, user => user.Suspend(command.Reason, currentUser.UserId, Now), cancellationToken);
+
+    public Task<Result> Handle(ReactivateUserCommand command, CancellationToken cancellationToken) =>
+        ChangeAsync(command.UserId, user => user.Reactivate(Now), cancellationToken);
+
+    private async Task<Result> ChangeAsync(Guid userId, Func<User, Result> change, CancellationToken cancellationToken)
     {
-        var user = await userRepository.GetByIdAsync(command.UserId, cancellationToken);
+        var user = await userRepository.GetByIdAsync(userId, cancellationToken);
         if (user is null)
         {
             return UserErrors.NotFound;
         }
 
-        var result = user.Reactivate(timeProvider.GetUtcNow().UtcDateTime);
+        var actor = await accessProvider.GetAsync(currentUser.UserId, cancellationToken);
+        if (!actor.Has(user.IsAdmin ? Permissions.StaffManage : Permissions.UsersSuspend))
+        {
+            return RoleErrors.BeyondOwnAuthority;
+        }
+
+        if (user.IsAdmin)
+        {
+            var allowed = await authority.EnsureCanManageAsync(user, cancellationToken);
+            if (allowed.IsFailure)
+            {
+                return allowed;
+            }
+        }
+
+        var result = change(user);
         if (result.IsFailure)
         {
             return result;
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await accessProvider.ForgetAsync(cancellationToken);
         return Result.Success();
     }
 }

@@ -4,7 +4,6 @@ using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Marketplace;
 using HaritaGhar.Domain.MasterData;
 using HaritaGhar.Domain.Partners;
-using HaritaGhar.Domain.Users;
 
 namespace HaritaGhar.Domain.UnitTests;
 
@@ -74,7 +73,7 @@ public sealed class MasterDataTests
         var worker = Partner.Register(Guid.NewGuid(), PhoneNumber.Create("+918888877777").Value, "Ravi", PartnerCapabilities.FarmWorker, Now).Value;
         worker.Activate(Admin, policy, Now).Error.ShouldBe(PartnerErrors.KycIncomplete);
 
-        worker.ApproveDocument(worker.SubmitDocument(DocumentType.Aadhaar, "https://files.example.com/a.jpg", Now).Value.Id, Admin, Now);
+        worker.ApproveDocument(worker.SubmitDocument(DocumentType.Aadhaar, "image/jpeg", 1_000, Now).Value.Id, Admin, Now);
         worker.Activate(Admin, policy, Now).IsSuccess.ShouldBeTrue();
     }
 
@@ -100,7 +99,7 @@ public sealed class MasterDataTests
     [Fact]
     public void Owner_decisions_are_not_given_to_ordinary_admins()
     {
-        var admin = Permissions.DefaultFor(UserRole.Admin).ToArray();
+        var admin = Permissions.BuiltInRoles.Single(role => role.Name == "Admin").Permissions;
 
         admin.ShouldNotContain(Permissions.CommissionManage);
         admin.ShouldNotContain(Permissions.KycManage);

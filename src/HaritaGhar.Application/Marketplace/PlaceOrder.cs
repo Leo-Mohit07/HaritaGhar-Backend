@@ -152,8 +152,12 @@ internal sealed class PlaceOrderCommandHandler(
             return OrderErrors.CityNotServed;
         }
 
-        // The city picks the GST split and the pin decides where the parcel goes, so they have to agree.
-        if (!customerCity.CouldContain(address.Location))
+        // The city picks the GST split, so it has to agree with where the parcel really goes. The PIN code
+        // settles the state exactly, also near a border. The distance check still catches a wrong city
+        // within the state, and is all we have for a PIN code that is missing from our list.
+        var postalCodeStates = await locationRepository.ListStatesForPostalCodeAsync(address.PostalCode, cancellationToken);
+        if (!customerCity.CouldContain(address.Location)
+            || (postalCodeStates.Count > 0 && !postalCodeStates.Contains(customerCity.StateId)))
         {
             return OrderErrors.AddressCityMismatch;
         }

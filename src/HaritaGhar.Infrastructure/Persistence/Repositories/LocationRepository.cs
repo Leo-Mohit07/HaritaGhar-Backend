@@ -30,6 +30,13 @@ internal sealed class LocationRepository(ApplicationDbContext dbContext) : ILoca
     public Task<bool> CityNameExistsAsync(Guid stateId, string name, Guid? exceptId, CancellationToken cancellationToken = default) =>
         dbContext.Set<City>().AnyAsync(city => city.Id != exceptId && city.StateId == stateId && city.Name.ToLower() == name.ToLower(), cancellationToken);
 
+    public async Task<IReadOnlyList<Guid>> ListStatesForPostalCodeAsync(string postalCode, CancellationToken cancellationToken = default) =>
+        await dbContext.Set<PostalCodeArea>()
+            .Where(area => area.Code == postalCode)
+            .Join(dbContext.Set<District>(), area => area.DistrictId, district => district.Id, (_, district) => district.StateId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
     public void Add(State state) => dbContext.Set<State>().Add(state);
 
     public void Add(District district) => dbContext.Set<District>().Add(district);

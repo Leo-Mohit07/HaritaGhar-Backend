@@ -83,6 +83,7 @@ cd src/HaritaGhar.API
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=haritaghar;Username=haritaghar;Password=<your-local-password>"
 dotnet user-secrets set "JwtSettings:Secret" "<random string, at least 32 characters>"
 dotnet user-secrets set "Otp:Pepper" "<random string, at least 32 characters>"
+dotnet user-secrets set "Encryption:Key" "<random string, at least 32 characters>"
 dotnet user-secrets set "InitialAdmin:Email" "<your admin email>"
 dotnet user-secrets set "InitialAdmin:Password" "<at least 12 characters>"
 dotnet user-secrets set "RabbitMq:Host" "localhost"
@@ -148,11 +149,11 @@ MassTransit is pinned to 8.x, the last Apache-2.0 version. Version 9 and later n
 ## Running with Docker Compose
 
 ```bash
-cp .env.example .env   # then fill in POSTGRES_PASSWORD, RABBITMQ_PASSWORD, JwtSettings__Secret, Otp__Pepper and InitialAdmin__*
+cp .env.example .env   # then fill in POSTGRES_PASSWORD, RABBITMQ_PASSWORD, JwtSettings__Secret, Otp__Pepper, Encryption__Key and InitialAdmin__*
 docker compose up --build
 ```
 
-The API listens on `http://localhost:8080`, and the RabbitMQ management page on `http://localhost:15672`. With `Database__ApplyMigrationsOnStartup=true` it migrates the database on start and creates the first SuperAdmin from `InitialAdmin__*` if no admin exists yet.
+The API listens on `http://localhost:8080`, and the RabbitMQ management page on `http://localhost:15672`. With `Database__ApplyMigrationsOnStartup=true` it migrates the database on start and creates the first SuperAdmin from `InitialAdmin__*` if no admin exists yet. PostgreSQL, Redis and RabbitMQ can only be reached from the same machine.
 
 ## Architecture
 
@@ -167,18 +168,35 @@ The building blocks, the auth flow and the customer and partner models were port
 
 ## Authentication
 
-Customers and partners sign in with a phone number and a one time code. Admins sign in with email and password.
+Customers and partners sign in with a phone number and a one time code. Staff sign in with email, password and a code from an authenticator app.
 
 | Endpoint | Purpose |
 |---|---|
 | `POST /api/v1/auth/otp/send` | Send a 6 digit code by WhatsApp (default) or SMS. Limited to 3 codes per number per 10 minutes and 10 requests per IP per minute. |
 | `POST /api/v1/auth/otp/verify` | Verify the code. Creates the account on first sign in with the requested role (Customer or Partner) and returns an access token (15 minutes) and a refresh token. |
 | `POST /api/v1/auth/refresh` | Rotate the refresh token. Reusing an old refresh token signs the user out everywhere. |
-| `POST /api/v1/auth/admin/login` | Admin email and password sign in. |
+| `POST /api/v1/auth/admin/login` | Staff sign in with email, password and `code`. |
+| `POST /api/v1/auth/admin/password` | Change a staff password, also to replace a temporary one. Signs out everywhere. |
+| `POST /api/v1/auth/admin/mfa/setup` | Get a secret for the authenticator app (`setupUri` is what the QR code shows) and 8 recovery codes. |
 | `POST /api/v1/auth/logout` | Sign out this device, or every device with `allDevices: true`. |
-| `GET /api/v1/auth/me` | Current account and its devices. |
+| `GET /api/v1/auth/me` | Current account, its devices and, for staff, its permissions. |
 
 OTP codes are stored only as an HMAC with `Otp:Pepper`, never in plain text and never in the outbox. The requested channel is tried first and the other configured channel second, so a WhatsApp outage falls back to SMS (StartMessaging, settings under `Sms:StartMessaging`) and the other way round. In Development, if neither is configured, the code is written to the API log so the apps can be built without provider accounts. Outside Development a missing provider fails the request.
+
+### Staff sign-in
+
+The error code of `admin/login` says what comes next:
+
+| Code | What to do |
+|---|---|
+| `Auth.PasswordChangeRequired` | The password is temporary. Call `admin/password`. |
+| `Auth.MfaSetupRequired` | Call `admin/mfa/setup`, show the QR code, then sign in with a code from the app. That first code switches it on. |
+| `Auth.MfaCodeRequired` | Ask for the code, or a recovery code. |
+| `Auth.TemporaryPasswordExpired` | Three days have passed. Someone has to reset the password again. |
+
+Five wrong passwords or codes lock the account for 15 minutes. The answer is the same `Auth.InvalidCredentials` as for an unknown email, so nobody can find out which emails belong to staff.
+
+There is no "forgot password" mail yet. Another staff member with `staff.manage` resets it, so **create a second SuperAdmin early** and keep the recovery codes safe.
 
 WhatsApp delivery needs an approved **authentication** template whose name is set in `WhatsApp:OtpTemplateName` (default `haritaghar_otp`), with a copy-code button.
 
@@ -187,11 +205,13 @@ WhatsApp delivery needs an approved **authentication** template whose name is se
 | Area | Endpoints |
 |---|---|
 | Customers | `POST/GET/PUT /api/v1/customers/me`, address add, update, delete and set default under `/api/v1/customers/me/addresses` |
-| Partners | `POST/GET/PUT /api/v1/partners/me`, KYC upload at `POST /api/v1/partners/me/documents`, weekly working hours and accepting-work switch at `PUT /api/v1/partners/me/availability` |
-| Partner admin | list, view, review documents, activate, suspend and reinstate under `/api/v1/admin/partners` |
-| Users admin | suspend and reactivate under `/api/v1/admin/users` |
+| Partners | `POST/GET/PUT /api/v1/partners/me`, KYC upload at `POST /api/v1/partners/me/documents` (form fields `documentType` and `file`), weekly working hours and accepting-work switch at `PUT /api/v1/partners/me/availability` |
+| Partner admin | list, view, download and review documents, activate, suspend and reinstate under `/api/v1/admin/partners` |
+| Users admin | find, view, suspend and reactivate customers and partners under `/api/v1/admin/users` |
+| Staff | add, change role, reset password or authenticator, suspend and reactivate under `/api/v1/admin/staff` |
+| Audit log | `GET /api/v1/admin/audit-log`, by person, record, action and time |
 | Tax rules | GST rules (rate, inclusive or exclusive, HSN or SAC code) under `/api/v1/admin/tax-rules`, with `GET .../{id}/preview?amountInPaise=&interState=` showing the CGST, SGST or IGST split |
-| Roles | list roles and permissions, grant and revoke under `/api/v1/admin/roles` |
+| Roles | create, rename and delete staff roles and choose their permissions under `/api/v1/admin/roles` |
 | Locations | public `GET /api/v1/locations/states`, `.../states/{id}/districts`, `.../states/{id}/cities?districtId=` and `.../postal-codes/{code}`; admin create, rename and enable or disable under `/api/v1/admin/locations` |
 | Master data | lists such as units, crops and equipment types; see [Master data](#master-data) |
 | KYC rules | which documents each partner type needs, under `/api/v1/admin/kyc-requirements` |
@@ -209,9 +229,13 @@ The `AddMasterData` migration fills a new database with 36 states and union terr
 
 **Lists.** `GET /api/v1/master-data/{list}` is public and returns the active entries, with Hindi names under `translations`. The lists are `plant-categories`, `units`, `equipment-types`, `worker-skills`, `care-services`, `land-types`, `soil-types`, `crops` and `reasons`. Admins see hidden entries too, and add, edit and hide them under `/api/v1/admin/master-data/{list}`. An entry's `code` is what other records store, so it never changes, and entries are hidden rather than deleted. A plant's `category` is a code from `plant-categories`.
 
-**PIN codes.** `GET /api/v1/locations/postal-codes/{code}` returns the state, district and cities for an address form. A PIN code that crosses a border returns several areas, the likeliest first. Orders do not use it yet: they still take the state from the address's city.
+**PIN codes.** `GET /api/v1/locations/postal-codes/{code}` returns the state, district and cities for an address form. A PIN code that crosses a border returns several areas, the likeliest first. An order is refused when the city chosen for the address is in a state its PIN code does not reach, because the state decides the GST split.
 
 **KYC rules.** Every partner type starts with Aadhaar, PAN, bank account and selfie. A partner with several types needs the documents of all of them. New rules apply the next time someone is activated or reinstated; active partners stay active.
+
+**KYC files.** JPEG, PNG or PDF up to 5 MB, checked by content. They are encrypted with `Encryption:Key` and stored in PostgreSQL, never at a public address. Opening one needs `partners.kyc` and is written to the audit log. **Back up `Encryption:Key` apart from the database**: without it no KYC file or authenticator can be read again.
+
+**Second look.** An active partner who changes their name or business name, or adds a type of work, goes back to `PendingVerification`, and so does one whose required document is rejected. The shop closes until an admin activates it again; `reviewReason` says why. Orders already placed carry on.
 
 **Commission.** No rate is set, because it is a business decision. A new rate starts now or later, never in the past, and only one that has not started can be withdrawn. Nothing deducts commission yet.
 
@@ -247,9 +271,25 @@ Orders are paid through Razorpay. Card and UPI details never reach this API.
 
 **Not built yet.** Cancelling an order that is already paid, and paying sellers their share. A refund made by hand in the Razorpay dashboard for a confirmed order is logged but does not change the order.
 
-## Admin permissions
+## Staff, roles and permissions
 
-Admin endpoints check a permission as well as the Admin or SuperAdmin role: `users.read`, `users.suspend`, `partners.read`, `partners.review`, `locations.manage`, `tax.manage`, `payments.manage`, `masterdata.manage`, `kyc.manage`, `commission.manage` and `roles.manage`. They are seeded at startup. Admin gets everything except `kyc.manage`, `commission.manage` and `roles.manage`; SuperAdmin gets everything and cannot lose it. A SuperAdmin can change Admin permissions at runtime, and the change applies within five minutes because permissions are cached.
+There are two kinds of staff account. A **SuperAdmin** can do everything, always. An **Admin** can do what their role allows. Six roles exist from the start: Admin, Support, KYC reviewer, Finance, Catalogue and Operations. Their permissions can be changed, and more roles can be created.
+
+Every admin endpoint checks a permission: `users.read`, `users.suspend`, `partners.read`, `partners.kyc`, `partners.review`, `locations.manage`, `tax.manage`, `payments.manage`, `masterdata.manage`, `kyc.manage`, `commission.manage`, `roles.manage`, `staff.manage` and `audit.read`. No role starts with the last five.
+
+- A suspension, role change, password reset or "sign out everywhere" stops staff on their next request. With several API instances and no Redis it can take up to a minute.
+- Nobody can hand out a permission they do not have, change their own role or account, or manage someone with more rights than they have. Only a SuperAdmin can create or manage a SuperAdmin.
+- Suspending a staff member takes `staff.manage`, not `users.suspend`.
+
+**Audit log.** Every command a staff member runs is recorded with who, when, from which address and what they asked for, in the same transaction as the change. So are staff sign-ins and every look at a KYC file, a partner profile or a customer account. A database trigger refuses changes and deletes. Mark a query with `IAuditedQuery` when it shows personal data; commands need nothing.
+
+## Network settings
+
+| Setting | Purpose |
+|---|---|
+| `Network:AllowedOrigins` | Websites that may call the API from a browser, such as the admin panel. Empty means none. |
+| `Network:TrustedProxies` | Addresses or ranges of the gateway or load balancer. **Set this on a server behind one**, otherwise all users share one request limit and logs show the proxy's address. |
+| `Network:RequestsPerMinutePerUser`, `Network:RequestsPerMinutePerAddress` | General limits, 300 for a signed-in user and 600 for an address. Sign-in endpoints allow 10. Each API instance counts separately. |
 
 ## Caching
 
@@ -261,4 +301,4 @@ Locations, master data lists, tax rules and role permissions are cached with Hyb
 dotnet test
 ```
 
-Tests run on Microsoft.Testing.Platform (configured in `global.json`). The outbox delivery tests start PostgreSQL and RabbitMQ in containers, and are skipped when Docker is not running.
+Tests run on Microsoft.Testing.Platform (configured in `global.json`). The outbox delivery tests and the API tests start PostgreSQL and RabbitMQ in containers, and are skipped when Docker is not running.

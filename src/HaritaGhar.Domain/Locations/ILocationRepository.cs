@@ -16,6 +16,9 @@ public interface ILocationRepository
 
     Task<bool> CityNameExistsAsync(Guid stateId, string name, Guid? exceptId, CancellationToken cancellationToken = default);
 
+    // Empty for a PIN code we do not know. More than one state for the few that cross a border.
+    Task<IReadOnlyList<Guid>> ListStatesForPostalCodeAsync(string postalCode, CancellationToken cancellationToken = default);
+
     void Add(State state);
 
     void Add(District district);

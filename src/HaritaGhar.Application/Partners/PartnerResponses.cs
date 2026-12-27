@@ -5,7 +5,8 @@ namespace HaritaGhar.Application.Partners;
 public sealed record PartnerDocumentResponse(
     Guid Id,
     string DocumentType,
-    string FileUrl,
+    string ContentType,
+    int SizeBytes,
     string Status,
     string? RejectionReason,
     DateTime SubmittedAtUtc,
@@ -14,7 +15,8 @@ public sealed record PartnerDocumentResponse(
     public static PartnerDocumentResponse From(PartnerDocument document) => new(
         document.Id,
         document.DocumentType.ToString(),
-        document.FileUrl,
+        document.ContentType,
+        document.SizeBytes,
         document.Status.ToString(),
         document.RejectionReason,
         document.SubmittedAtUtc,
@@ -38,6 +40,7 @@ public sealed record PartnerProfileResponse(
     decimal? ServiceRadiusKm,
     Guid? CityId,
     string Status,
+    string? ReviewReason,
     bool IsAcceptingWork,
     IReadOnlyList<WorkingHoursResponse> WorkingHours,
     bool IsKycComplete,
@@ -62,6 +65,7 @@ public sealed record PartnerProfileResponse(
         partner.ServiceRadiusKm,
         partner.CityId,
         partner.Status.ToString(),
+        partner.ReviewReason,
         partner.IsAcceptingWork,
         [.. partner.WorkingHours.Select(block => new WorkingHoursResponse(block.Day.ToString(), block.Start.ToString("HH:mm"), block.End.ToString("HH:mm")))],
         partner.IsKycComplete(policy),
@@ -73,4 +77,4 @@ public sealed record PartnerProfileResponse(
         partner.CreatedAtUtc);
 }
 
-public sealed record PartnerSummaryResponse(Guid Id, string FullName, string? BusinessName, string PhoneNumber, string Status, bool IsKycComplete, DateTime CreatedAtUtc);
+public sealed record PartnerSummaryResponse(Guid Id, string FullName, string? BusinessName, string PhoneNumber, string Status, string? ReviewReason, bool IsKycComplete, DateTime CreatedAtUtc);

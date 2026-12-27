@@ -2,6 +2,8 @@ using FluentValidation;
 using HaritaGhar.Application.Abstractions.Authentication;
 using HaritaGhar.Application.Abstractions.Messaging;
 using HaritaGhar.Application.Abstractions.Persistence;
+using HaritaGhar.Application.Abstractions.Storage;
+using HaritaGhar.Application.Auditing;
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Partners;
 
@@ -9,7 +11,11 @@ namespace HaritaGhar.Application.Partners;
 
 public sealed record ListPartnersQuery(PartnerStatus? Status, int Page = 1, int PageSize = 20) : IQuery<PagedResponse<PartnerSummaryResponse>>;
 
-public sealed record GetPartnerQuery(Guid PartnerId) : IQuery<PartnerProfileResponse>;
+public sealed record GetPartnerQuery(Guid PartnerId) : IQuery<PartnerProfileResponse>, IAuditedQuery;
+
+public sealed record GetPartnerDocumentFileQuery(Guid PartnerId, Guid DocumentId) : IQuery<PartnerDocumentFile>, IAuditedQuery;
+
+public sealed record PartnerDocumentFile(byte[] Content, string ContentType, string FileName);
 
 public sealed record ReviewPartnerDocumentCommand(Guid PartnerId, Guid DocumentId, bool Approve, string? RejectionReason) : ICommand;
 
@@ -55,12 +61,14 @@ internal sealed class SuspendPartnerCommandValidator : AbstractValidator<Suspend
 internal sealed class PartnerAdministrationHandlers(
     IPartnerRepository partnerRepository,
     IKycRequirementRepository kycRequirementRepository,
+    IKycFileStore kycFileStore,
     IPartnerQueries partnerQueries,
     ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
     : IQueryHandler<ListPartnersQuery, PagedResponse<PartnerSummaryResponse>>,
       IQueryHandler<GetPartnerQuery, PartnerProfileResponse>,
+      IQueryHandler<GetPartnerDocumentFileQuery, PartnerDocumentFile>,
       ICommandHandler<ReviewPartnerDocumentCommand>,
       ICommandHandler<ActivatePartnerCommand>,
       ICommandHandler<SuspendPartnerCommand>,
@@ -75,10 +83,31 @@ internal sealed class PartnerAdministrationHandlers(
         return partner is null ? PartnerErrors.NotFound : PartnerProfileResponse.From(partner, await kycRequirementRepository.GetPolicyAsync(cancellationToken));
     }
 
-    public Task<Result> Handle(ReviewPartnerDocumentCommand command, CancellationToken cancellationToken) =>
-        ChangeAsync(command.PartnerId, partner => command.Approve
+    public async Task<Result<PartnerDocumentFile>> Handle(GetPartnerDocumentFileQuery query, CancellationToken cancellationToken)
+    {
+        var partner = await partnerRepository.GetByIdAsync(query.PartnerId, cancellationToken);
+        var document = partner?.Documents.FirstOrDefault(item => item.Id == query.DocumentId);
+        if (document is null || await kycFileStore.ReadAsync(document.Id, cancellationToken) is not { } content)
+        {
+            return PartnerErrors.DocumentNotFound;
+        }
+
+        var extension = document.ContentType switch
+        {
+            "image/jpeg" => "jpg",
+            "image/png" => "png",
+            _ => "pdf"
+        };
+        return new PartnerDocumentFile(content, document.ContentType, $"{document.DocumentType}-{document.Id:N}.{extension}");
+    }
+
+    public async Task<Result> Handle(ReviewPartnerDocumentCommand command, CancellationToken cancellationToken)
+    {
+        var policy = await kycRequirementRepository.GetPolicyAsync(cancellationToken);
+        return await ChangeAsync(command.PartnerId, partner => command.Approve
             ? partner.ApproveDocument(command.DocumentId, currentUser.UserId, Now)
-            : partner.RejectDocument(command.DocumentId, command.RejectionReason!, currentUser.UserId, Now), cancellationToken);
+            : partner.RejectDocument(command.DocumentId, command.RejectionReason!, currentUser.UserId, policy, Now), cancellationToken);
+    }
 
     public async Task<Result> Handle(ActivatePartnerCommand command, CancellationToken cancellationToken)
     {

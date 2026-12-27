@@ -22,12 +22,12 @@ public sealed class MarketplaceTests
         var seller = Partner.Register(Guid.NewGuid(), PhoneNumber.Create("+918888877777").Value, "Ravi More", capabilities, Now).Value;
         foreach (var type in KycPolicy.StandardDocuments)
         {
-            var document = seller.SubmitDocument(type, "https://files.example.com/doc.jpg", Now).Value;
+            var document = seller.SubmitDocument(type, "image/jpeg", 1_000, Now).Value;
             seller.ApproveDocument(document.Id, Guid.NewGuid(), Now);
         }
 
-        seller.Activate(Guid.NewGuid(), KycPolicy.Standard, Now);
         seller.UpdateProfile("Ravi More", "More Nursery", null, null, null, capabilities, Pune, 20m, Guid.NewGuid(), Now);
+        seller.Activate(Guid.NewGuid(), KycPolicy.Standard, Now);
         seller.SetAcceptingWork(acceptingWork, Now);
         return seller;
     }

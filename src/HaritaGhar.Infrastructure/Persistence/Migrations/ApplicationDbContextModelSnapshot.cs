@@ -23,6 +23,54 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("HaritaGhar.Domain.Auditing.AuditEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("Details")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("details");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)")
+                        .HasColumnName("ip_address");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at_utc");
+
+                    b.Property<Guid?>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_entries");
+
+                    b.HasIndex("OccurredAtUtc")
+                        .HasDatabaseName("ix_entries_occurred_at_utc");
+
+                    b.HasIndex("ActorId", "OccurredAtUtc")
+                        .HasDatabaseName("ix_entries_actor_id_occurred_at_utc");
+
+                    b.HasIndex("SubjectId", "OccurredAtUtc")
+                        .HasDatabaseName("ix_entries_subject_id_occurred_at_utc");
+
+                    b.ToTable("entries", "audit");
+                });
+
             modelBuilder.Entity("HaritaGhar.Domain.Authorization.Permission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -70,10 +118,20 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsBuiltIn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_built_in");
+
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
                         .HasColumnName("name");
 
                     b.Property<uint>("xmin")
@@ -1507,6 +1565,11 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("profile_photo_url");
 
+                    b.Property<string>("ReviewReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("review_reason");
+
                     b.Property<decimal?>("ServiceRadiusKm")
                         .HasPrecision(6, 2)
                         .HasColumnType("numeric(6,2)")
@@ -1580,17 +1643,17 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("content_type");
+
                     b.Property<string>("DocumentType")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("document_type");
-
-                    b.Property<string>("FileUrl")
-                        .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
-                        .HasColumnName("file_url");
 
                     b.Property<Guid>("PartnerId")
                         .HasColumnType("uuid")
@@ -1608,6 +1671,10 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ReviewedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("reviewed_by");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("integer")
+                        .HasColumnName("size_bytes");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2088,6 +2155,14 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
 
+                    b.Property<int>("FailedSignInCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_sign_in_count");
+
+                    b.Property<bool>("IsMfaEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_mfa_enabled");
+
                     b.Property<bool>("IsPhoneVerified")
                         .HasColumnType("boolean")
                         .HasColumnName("is_phone_verified");
@@ -2095,6 +2170,14 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("LastSignInAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_sign_in_at_utc");
+
+                    b.Property<long?>("LastTotpStep")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_totp_step");
+
+                    b.Property<DateTime?>("LockedUntilUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until_utc");
 
                     b.Property<string>("PasswordHash")
                         .HasMaxLength(100)
@@ -2106,17 +2189,44 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("phone_number");
 
+                    b.Property<string>("ProtectedTotpSecret")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("protected_totp_secret");
+
+                    b.PrimitiveCollection<List<string>>("RecoveryCodeHashes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("recovery_code_hashes");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("role");
 
+                    b.Property<DateTime?>("SessionsRevokedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sessions_revoked_at_utc");
+
+                    b.Property<string>("StaffName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("staff_name");
+
+                    b.Property<Guid?>("StaffRoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("staff_role_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("status");
+
+                    b.Property<DateTime?>("TemporaryPasswordExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("temporary_password_expires_at_utc");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -2140,6 +2250,9 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_users_phone_number")
                         .HasFilter("phone_number IS NOT NULL");
+
+                    b.HasIndex("StaffRoleId")
+                        .HasDatabaseName("ix_users_staff_role_id");
 
                     b.ToTable("users", "identity");
                 });
@@ -2190,6 +2303,23 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                         .HasFilter("processed_on_utc IS NULL");
 
                     b.ToTable("outbox_messages", (string)null);
+                });
+
+            modelBuilder.Entity("HaritaGhar.Infrastructure.Persistence.StoredKycFile", b =>
+                {
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<byte[]>("ProtectedContent")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("protected_content");
+
+                    b.HasKey("DocumentId")
+                        .HasName("pk_partner_document_files");
+
+                    b.ToTable("partner_document_files", "partners");
                 });
 
             modelBuilder.Entity("HaritaGhar.Domain.Authorization.RolePermission", b =>
@@ -2322,6 +2452,25 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_refresh_tokens_user_user_id");
+                });
+
+            modelBuilder.Entity("HaritaGhar.Domain.Users.User", b =>
+                {
+                    b.HasOne("HaritaGhar.Domain.Authorization.Role", null)
+                        .WithMany()
+                        .HasForeignKey("StaffRoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_users_roles_staff_role_id");
+                });
+
+            modelBuilder.Entity("HaritaGhar.Infrastructure.Persistence.StoredKycFile", b =>
+                {
+                    b.HasOne("HaritaGhar.Domain.Partners.PartnerDocument", null)
+                        .WithOne()
+                        .HasForeignKey("HaritaGhar.Infrastructure.Persistence.StoredKycFile", "DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_partner_document_files_partner_documents_document_id");
                 });
 
             modelBuilder.Entity("HaritaGhar.Domain.Authorization.Role", b =>

@@ -10,7 +10,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-haritaghar}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
-      - "5432:5432"
+      # This machine only. The password is all that protects it, and the API reaches it inside the network.
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -23,7 +24,8 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      # This machine only, because this Redis has no password.
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -40,7 +42,7 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-haritaghar}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
     ports:
-      - "5672:5672"
+      - "127.0.0.1:5672:5672"
       # Management UI for looking at exchanges and queues. Local only.
       - "127.0.0.1:15672:15672"
     volumes:

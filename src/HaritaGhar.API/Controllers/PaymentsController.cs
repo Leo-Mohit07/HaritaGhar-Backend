@@ -7,6 +7,7 @@ using HaritaGhar.Domain.Payments;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace HaritaGhar.API.Controllers;
 
@@ -32,6 +33,8 @@ public sealed class OrderPaymentController(ISender sender) : ApiControllerBase(s
 }
 
 [Route("api/v1/webhooks/razorpay")]
+// Razorpay sends everything from a few addresses, and a refused webhook delays someone's order.
+[DisableRateLimiting]
 [AllowAnonymous]
 public sealed class RazorpayWebhookController(ISender sender) : ApiControllerBase(sender)
 {

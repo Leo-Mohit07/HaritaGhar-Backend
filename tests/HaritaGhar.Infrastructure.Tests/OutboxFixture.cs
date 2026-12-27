@@ -73,6 +73,7 @@ public sealed class OutboxFixture : IAsyncLifetime
             ["JwtSettings:Issuer"] = "tests",
             ["JwtSettings:Audience"] = "tests",
             ["JwtSettings:AccessTokenMinutes"] = "15",
+            ["Encryption:Key"] = new string('x', 48),
             ["Otp:Pepper"] = new string('x', 48),
             ["RabbitMq:Host"] = rabbitMq.Host,
             ["RabbitMq:Port"] = rabbitMq.Port.ToString(),

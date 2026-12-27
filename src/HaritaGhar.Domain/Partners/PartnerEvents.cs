@@ -13,3 +13,5 @@ public sealed record PartnerActivatedDomainEvent(Guid PartnerId, Guid ActivatedB
 public sealed record PartnerSuspendedDomainEvent(Guid PartnerId, string Reason) : DomainEvent;
 
 public sealed record PartnerAvailabilityChangedDomainEvent(Guid PartnerId, bool IsAcceptingWork) : DomainEvent;
+
+public sealed record PartnerSentBackToReviewDomainEvent(Guid PartnerId, string Reason) : DomainEvent;

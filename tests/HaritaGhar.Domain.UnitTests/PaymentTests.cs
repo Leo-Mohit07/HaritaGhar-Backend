@@ -23,11 +23,11 @@ public sealed class PaymentTests
         var seller = Partner.Register(Guid.NewGuid(), PhoneNumber.Create("+918888877777").Value, "Ravi More", capabilities, Now).Value;
         foreach (var type in KycPolicy.StandardDocuments)
         {
-            seller.ApproveDocument(seller.SubmitDocument(type, "https://files.example.com/doc.jpg", Now).Value.Id, Guid.NewGuid(), Now);
+            seller.ApproveDocument(seller.SubmitDocument(type, "image/jpeg", 1_000, Now).Value.Id, Guid.NewGuid(), Now);
         }
 
-        seller.Activate(Guid.NewGuid(), KycPolicy.Standard, Now);
         seller.UpdateProfile("Ravi More", "More Nursery", null, null, null, capabilities, pune, 20m, Guid.NewGuid(), Now);
+        seller.Activate(Guid.NewGuid(), KycPolicy.Standard, Now);
         seller.SetAcceptingWork(true, Now);
 
         var customer = Customer.Create(Guid.NewGuid(), PhoneNumber.Create("+919876543210").Value, "Asha Patil", Now);

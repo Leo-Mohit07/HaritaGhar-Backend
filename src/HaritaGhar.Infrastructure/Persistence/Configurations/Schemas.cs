@@ -13,4 +13,5 @@ internal static class Schemas
     public const string Payments = "payments";
     public const string MasterData = "masterdata";
     public const string Commissions = "commissions";
+    public const string Audit = "audit";
 }

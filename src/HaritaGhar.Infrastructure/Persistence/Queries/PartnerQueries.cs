@@ -34,6 +34,7 @@ internal sealed class PartnerQueries(ApplicationDbContext dbContext, IKycRequire
             partner.BusinessName,
             partner.PhoneNumber.Masked(),
             partner.Status.ToString(),
+            partner.ReviewReason,
             partner.IsKycComplete(policy),
             partner.CreatedAtUtc))];
 

@@ -17,11 +17,12 @@ internal sealed class PartnerConfiguration : IEntityTypeConfiguration<Partner>
         builder.Property(partner => partner.FullName).HasMaxLength(Partner.NameMaxLength).IsRequired();
         builder.Property(partner => partner.BusinessName).HasMaxLength(Partner.BusinessNameMaxLength);
         builder.Property(partner => partner.Description).HasMaxLength(Partner.DescriptionMaxLength);
-        builder.Property(partner => partner.ProfilePhotoUrl).HasMaxLength(1000);
+        builder.Property(partner => partner.ProfilePhotoUrl).HasMaxLength(Partner.UrlMaxLength);
 
         // Stored as the integer bit mask so "find all gardeners" is a cheap bitwise filter in SQL.
         builder.Property(partner => partner.Capabilities).HasConversion<int>();
         builder.Property(partner => partner.Status).HasConversion<string>().HasMaxLength(30);
+        builder.Property(partner => partner.ReviewReason).HasMaxLength(200);
         builder.Property(partner => partner.ServiceRadiusKm).HasPrecision(6, 2);
         builder.ComplexProperty(partner => partner.BaseLocation, location => location.MapCoordinate("base"));
         builder.Property<uint>("xmin").IsRowVersion();
@@ -53,8 +54,19 @@ internal sealed class PartnerDocumentConfiguration : IEntityTypeConfiguration<Pa
 
         builder.Property(document => document.DocumentType).HasConversion<string>().HasMaxLength(30);
         builder.Property(document => document.Status).HasConversion<string>().HasMaxLength(20);
-        builder.Property(document => document.FileUrl).HasMaxLength(PartnerDocument.UrlMaxLength).IsRequired();
+        builder.Property(document => document.ContentType).HasMaxLength(PartnerDocument.ContentTypeMaxLength).IsRequired();
         builder.Property(document => document.RejectionReason).HasMaxLength(PartnerDocument.RejectionReasonMaxLength);
+    }
+}
+
+internal sealed class StoredKycFileConfiguration : IEntityTypeConfiguration<StoredKycFile>
+{
+    public void Configure(EntityTypeBuilder<StoredKycFile> builder)
+    {
+        builder.ToTable("partner_document_files", Schemas.Partners);
+        builder.HasKey(file => file.DocumentId);
+        builder.Property(file => file.DocumentId).ValueGeneratedNever();
+        builder.HasOne<PartnerDocument>().WithOne().HasForeignKey<StoredKycFile>(file => file.DocumentId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

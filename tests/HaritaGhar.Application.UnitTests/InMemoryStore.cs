@@ -2,6 +2,7 @@ using HaritaGhar.Application.Abstractions.Authentication;
 using HaritaGhar.Application.Abstractions.Messaging;
 using HaritaGhar.Application.Abstractions.Persistence;
 using HaritaGhar.Application.Payments;
+using HaritaGhar.Domain.Auditing;
 using HaritaGhar.Domain.Customers;
 using HaritaGhar.Domain.Marketplace;
 using HaritaGhar.Domain.Payments;
@@ -12,7 +13,7 @@ namespace HaritaGhar.Application.UnitTests;
 // One object plays every persistence role the payment handlers need. Row versions and unique indexes are the
 // database's job and are not imitated here.
 public sealed class InMemoryStore(Customer customer, Order order)
-    : IOrderRepository, IPaymentRepository, IRefundRepository, ICustomerRepository, IPaymentQueries, IUnitOfWork, ICurrentUser
+    : IOrderRepository, IPaymentRepository, IRefundRepository, ICustomerRepository, IPaymentQueries, IUnitOfWork, ICurrentUser, IAuditLog
 {
     public List<Payment> Payments { get; } = [];
 
@@ -23,6 +24,8 @@ public sealed class InMemoryStore(Customer customer, Order order)
     public bool IsAuthenticated => true;
 
     public UserRole Role => UserRole.Customer;
+
+    public string? IpAddress => null;
 
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
 
@@ -73,4 +76,9 @@ public sealed class InMemoryStore(Customer customer, Order order)
 
     public Task<PagedResponse<RefundResponse>> ListRefundsAsync(
         RefundStatus? status, int page, int pageSize, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    // Customers are not audited, so these handlers must never get here.
+    public void Add(AuditEntry entry) => throw new NotSupportedException();
+
+    public void Discard(AuditEntry entry) => throw new NotSupportedException();
 }

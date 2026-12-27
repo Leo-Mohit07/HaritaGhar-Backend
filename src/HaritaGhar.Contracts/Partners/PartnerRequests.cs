@@ -16,8 +16,6 @@ public sealed record UpdatePartnerProfileRequest(
     decimal? ServiceRadiusKm,
     Guid? CityId);
 
-public sealed record SubmitPartnerDocumentRequest(string DocumentType, string FileUrl);
-
 public sealed record ReviewPartnerDocumentRequest(bool Approve, string? RejectionReason);
 
 public sealed record SuspendPartnerRequest(string Reason);

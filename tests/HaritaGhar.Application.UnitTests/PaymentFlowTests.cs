@@ -4,6 +4,7 @@ using System.Text.Json;
 using HaritaGhar.Application.Abstractions.Authentication;
 using HaritaGhar.Application.Abstractions.Persistence;
 using HaritaGhar.Application.Payments;
+using HaritaGhar.Domain.Auditing;
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Customers;
 using HaritaGhar.Domain.Marketplace;
@@ -55,6 +56,7 @@ public sealed class PaymentFlowTests : IAsyncDisposable
         services.AddSingleton<IPaymentQueries>(_store);
         services.AddSingleton<IUnitOfWork>(_store);
         services.AddSingleton<ICurrentUser>(_store);
+        services.AddSingleton<IAuditLog>(_store);
         _services = services.BuildServiceProvider();
 
         _razorpay.Respond = request => request switch
@@ -72,11 +74,11 @@ public sealed class PaymentFlowTests : IAsyncDisposable
         var seller = Partner.Register(Guid.NewGuid(), PhoneNumber.Create("+918888877777").Value, "Ravi More", capabilities, Start).Value;
         foreach (var type in KycPolicy.StandardDocuments)
         {
-            seller.ApproveDocument(seller.SubmitDocument(type, "https://files.example.com/doc.jpg", Start).Value.Id, Guid.NewGuid(), Start);
+            seller.ApproveDocument(seller.SubmitDocument(type, "image/jpeg", 1_000, Start).Value.Id, Guid.NewGuid(), Start);
         }
 
-        seller.Activate(Guid.NewGuid(), KycPolicy.Standard, Start);
         seller.UpdateProfile("Ravi More", "More Nursery", null, null, null, capabilities, pune, 20m, Guid.NewGuid(), Start);
+        seller.Activate(Guid.NewGuid(), KycPolicy.Standard, Start);
         seller.SetAcceptingWork(true, Start);
 
         var customer = Customer.Create(Guid.NewGuid(), PhoneNumber.Create("+919876543210").Value, "Asha Patil", Start);
