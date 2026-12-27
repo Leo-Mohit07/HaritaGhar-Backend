@@ -13,7 +13,6 @@ using HaritaGhar.Domain.Partners;
 using HaritaGhar.Domain.Taxes;
 using HaritaGhar.Domain.Users;
 using HaritaGhar.Infrastructure.Authentication;
-using HaritaGhar.Infrastructure.BackgroundJobs;
 using HaritaGhar.Infrastructure.Notifications;
 using HaritaGhar.Infrastructure.Persistence;
 using HaritaGhar.Infrastructure.Persistence.Interceptors;
@@ -38,7 +37,6 @@ public static class DependencyInjection
         services.AddAuthenticationServices(configuration);
         services.AddNotifications(configuration);
         services.AddCaching(configuration);
-        services.AddHostedService<UnpaidOrderExpiryJob>();
 
         return services;
     }
@@ -106,6 +104,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IPlantQueries, PlantQueries>();
         services.AddScoped<IOrderQueries, OrderQueries>();
+        services.AddHostedService<BackgroundJobs.UnpaidOrderExpiryJob>();
 
         services.Configure<InitialAdminOptions>(configuration.GetSection(InitialAdminOptions.SectionName));
         services.AddScoped<InitialAdminSeeder>();
