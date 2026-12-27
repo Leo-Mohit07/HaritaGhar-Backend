@@ -11,6 +11,7 @@ public static class Permissions
     public const string PartnersReview = "partners.review";
     public const string LocationsManage = "locations.manage";
     public const string TaxManage = "tax.manage";
+    public const string PaymentsManage = "payments.manage";
     public const string RolesManage = "roles.manage";
 
     public static readonly IReadOnlyList<(string Code, string Description)> All =
@@ -21,6 +22,7 @@ public static class Permissions
         (PartnersReview, "Approve or reject KYC documents and activate, suspend or reinstate partners."),
         (LocationsManage, "Add states and cities and switch them on or off."),
         (TaxManage, "Create and change GST tax rules."),
+        (PaymentsManage, "View refunds and retry the ones that failed."),
         (RolesManage, "Grant and revoke permissions for admin roles.")
     ];
 

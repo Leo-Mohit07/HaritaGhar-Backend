@@ -1,17 +1,23 @@
 using FluentValidation;
 using HaritaGhar.Application.Abstractions.Authentication;
 using HaritaGhar.Application.Abstractions.Notifications;
+using HaritaGhar.Application.Abstractions.Payments;
 using HaritaGhar.Application.Abstractions.Persistence;
 using HaritaGhar.Application.Locations;
+using HaritaGhar.Application.Marketplace;
 using HaritaGhar.Application.Partners;
+using HaritaGhar.Application.Payments;
 using HaritaGhar.Domain.Authorization;
 using HaritaGhar.Domain.Customers;
 using HaritaGhar.Domain.Locations;
+using HaritaGhar.Domain.Marketplace;
 using HaritaGhar.Domain.Partners;
+using HaritaGhar.Domain.Payments;
 using HaritaGhar.Domain.Taxes;
 using HaritaGhar.Domain.Users;
 using HaritaGhar.Infrastructure.Authentication;
 using HaritaGhar.Infrastructure.Notifications;
+using HaritaGhar.Infrastructure.Payments;
 using HaritaGhar.Infrastructure.Persistence;
 using HaritaGhar.Infrastructure.Persistence.Interceptors;
 using HaritaGhar.Infrastructure.Persistence.Queries;
@@ -32,6 +38,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddPersistence(configuration);
+        services.AddPayments(configuration);
         services.AddAuthenticationServices(configuration);
         services.AddNotifications(configuration);
         services.AddCaching(configuration);
@@ -98,6 +105,11 @@ public static class DependencyInjection
         services.AddScoped<ITaxRuleRepository, TaxRuleRepository>();
         services.AddScoped<IPartnerQueries, PartnerQueries>();
         services.AddScoped<ILocationQueries, LocationQueries>();
+        services.AddScoped<IPlantListingRepository, PlantListingRepository>();
+        services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IPlantQueries, PlantQueries>();
+        services.AddScoped<IOrderQueries, OrderQueries>();
+        services.AddHostedService<BackgroundJobs.UnpaidOrderExpiryJob>();
 
         services.Configure<InitialAdminOptions>(configuration.GetSection(InitialAdminOptions.SectionName));
         services.AddScoped<InitialAdminSeeder>();
@@ -159,6 +171,21 @@ public static class DependencyInjection
                 LocalCacheExpiration = TimeSpan.FromMinutes(5)
             };
         });
+
+        return services;
+    }
+
+    private static IServiceCollection AddPayments(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddValidatedOptions<RazorpayOptions, RazorpayOptionsValidator>(configuration.GetSection(RazorpayOptions.SectionName));
+
+        // A customer is waiting on some of these calls. A timeout is never treated as a failed payment.
+        services.AddHttpClient<IPaymentGateway, RazorpayGateway>(client => client.Timeout = TimeSpan.FromSeconds(10));
+
+        services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<IRefundRepository, RefundRepository>();
+        services.AddScoped<IPaymentQueries, PaymentQueries>();
+        services.AddHostedService<BackgroundJobs.PaymentFollowUpJob>();
 
         return services;
     }

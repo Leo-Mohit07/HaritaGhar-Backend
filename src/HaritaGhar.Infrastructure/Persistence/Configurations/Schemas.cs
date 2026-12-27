@@ -9,4 +9,6 @@ internal static class Schemas
     public const string Partners = "partners";
     public const string Locations = "locations";
     public const string Taxes = "taxes";
+    public const string Marketplace = "marketplace";
+    public const string Payments = "payments";
 }

@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,11 @@ internal sealed class GlobalExceptionHandler(IProblemDetailsService problemDetai
             // Two requests changed the same record at once (xmin check). Retrying is the right fix.
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "General.ConcurrencyConflict",
                 "This record was changed by another request. Please reload and try again."),
+
+            // Two requests inserted the same unique value at once, for example a double-tapped checkout.
+            // 23505 is PostgreSQL's unique violation; the retry finds the row the other request saved.
+            DbUpdateException { InnerException: DbException { SqlState: "23505" } } => (StatusCodes.Status409Conflict, "General.ConcurrencyConflict",
+                "This record was just created by another request. Please reload and try again."),
             OperationCanceledException when httpContext.RequestAborted.IsCancellationRequested => (499, "General.RequestCancelled",
                 "The request was cancelled."),
             _ => (StatusCodes.Status500InternalServerError, "General.ServerError",

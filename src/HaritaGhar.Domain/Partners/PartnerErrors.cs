@@ -31,5 +31,14 @@ public static class PartnerErrors
     public static readonly Error NotActiveForWork =
         Error.Conflict("Partner.NotActiveForWork", "Only verified, active partners can start accepting work.");
 
+    public static readonly Error NotPlantSeller =
+        Error.Forbidden("Partner.NotPlantSeller", "Add plant selling to your profile before listing plants.");
+
+    public static readonly Error NotVerified =
+        Error.Conflict("Partner.NotVerified", "Your account must be verified before you can publish plants.");
+
+    public static readonly Error DeliveryAreaMissing =
+        Error.Conflict("Partner.DeliveryAreaMissing", "Set your city, base location and service radius before publishing plants.");
+
     public static readonly Error NotSuspended = Error.Conflict("Partner.NotSuspended", "Partner is not suspended.");
 }
