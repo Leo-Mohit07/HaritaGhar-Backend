@@ -1,5 +1,6 @@
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Customers;
+using HaritaGhar.Domain.Locations;
 using HaritaGhar.Domain.Marketplace;
 using HaritaGhar.Domain.Partners;
 using HaritaGhar.Domain.Taxes;
@@ -164,6 +165,14 @@ public sealed class MarketplaceTests
         gst.SetActive(false, Now);
 
         Place([new OrderLine(plant, gst, 1)]).Error.Code.ShouldBe("Plant.NotAvailable");
+    }
+
+    [Fact]
+    public void City_far_from_the_pin_is_recognised_as_a_mistake()
+    {
+        City.Create(Guid.NewGuid(), "Pune", Pune).CouldContain(Pune).ShouldBeTrue();
+        City.Create(Guid.NewGuid(), "Mumbai", Mumbai).CouldContain(Pune).ShouldBeFalse();
+        City.Create(Guid.NewGuid(), "No centre", null).CouldContain(Pune).ShouldBeTrue();
     }
 
     [Fact]

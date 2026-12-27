@@ -89,7 +89,8 @@ public sealed class Partner : AggregateRoot
     // until all three are known.
     private bool HasDeliveryArea => BaseLocation is not null && ServiceRadiusKm is not null && CityId is not null;
 
-    // PlantQueries.OpenSellers repeats this rule in SQL for browsing; change both together.
+    // PlantQueries.OpenSellers repeats this rule in SQL for browsing; change both together. Whether the
+    // login behind the partner is suspended lives in the Users module and is checked by PlaceOrder.
     public bool IsTakingPlantOrders =>
         Status == PartnerStatus.Active && IsAcceptingWork && Capabilities.HasFlag(PartnerCapabilities.PlantSeller) && HasDeliveryArea;
 

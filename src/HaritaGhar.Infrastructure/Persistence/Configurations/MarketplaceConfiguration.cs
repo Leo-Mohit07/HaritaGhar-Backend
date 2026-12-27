@@ -76,6 +76,11 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasIndex(order => new { order.CustomerId, order.PlacedAtUtc });
         builder.HasIndex(order => new { order.PartnerId, order.PlacedAtUtc });
 
+        // Unpaid orders hold stock, so a customer gets one per seller at a time. The handler checks first for
+        // a clear message; the index is what stops several checkouts sent at the same moment.
+        builder.HasIndex(order => new { order.CustomerId, order.PartnerId }).IsUnique()
+            .HasFilter("status = 'AwaitingPayment'").HasDatabaseName("ix_orders_one_unpaid_per_seller");
+
         // The expiry job polls this every minute, so it only indexes the few orders still unpaid.
         builder.HasIndex(order => order.PaymentDueAtUtc)
             .HasFilter("status = 'AwaitingPayment'").HasDatabaseName("ix_orders_awaiting_payment");
@@ -103,5 +108,9 @@ internal sealed class OrderItemConfiguration : IEntityTypeConfiguration<OrderIte
         builder.Property(item => item.Sgst).HasConversion(ValueConverters.Rupees).HasColumnName("sgst_in_paise");
         builder.Property(item => item.Igst).HasConversion(ValueConverters.Rupees).HasColumnName("igst_in_paise");
         builder.Ignore(item => item.TotalTax);
+
+        // Same module, same schema, so a real foreign key is fine here. Restrict, because listings are
+        // archived and never deleted once they have been sold.
+        builder.HasOne<PlantListing>().WithMany().HasForeignKey(item => item.PlantId).OnDelete(DeleteBehavior.Restrict);
     }
 }

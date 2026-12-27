@@ -15,7 +15,7 @@ public sealed record PlantSummaryResponse(
     bool InStock,
     Guid SellerId,
     string SellerName,
-    string? SellerCity,
+    string SellerCity,
     double? DistanceKm);
 
 public sealed record PlantDetailsResponse(
@@ -31,7 +31,7 @@ public sealed record PlantDetailsResponse(
     int StockQuantity,
     Guid SellerId,
     string SellerName,
-    string? SellerCity,
+    string SellerCity,
     decimal SellerServiceRadiusKm);
 
 // What a seller sees for their own listing. IsVisibleToCustomers answers "I published it, why can

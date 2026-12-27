@@ -52,6 +52,14 @@ public static class OrderErrors
     public static readonly Error AddressCityRequired = Error.Conflict(
         "Order.AddressCityRequired", "Choose a city from the list for this address before ordering.");
 
+    public static readonly Error CityNotServed = Error.Conflict("Order.CityNotServed", "We are not delivering in this city right now.");
+
+    public static readonly Error AddressCityMismatch = Error.Conflict(
+        "Order.AddressCityMismatch", "The city chosen for this address does not match its location on the map. Correct the address and try again.");
+
+    public static readonly Error UnpaidOrderExists = Error.Conflict(
+        "Order.UnpaidOrderExists", "You already have an unpaid order with this seller. Pay for it or cancel it before placing another.");
+
     public static readonly Error NotAwaitingPayment = Error.Conflict("Order.NotAwaitingPayment", "This order is no longer waiting for payment.");
 
     public static readonly Error PaymentWindowOpen = Error.Conflict("Order.PaymentWindowOpen", "This order can still be paid for.");
