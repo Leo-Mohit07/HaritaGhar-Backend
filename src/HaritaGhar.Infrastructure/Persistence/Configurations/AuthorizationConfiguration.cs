@@ -22,7 +22,8 @@ internal sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
     {
         builder.ToTable("roles", Schemas.Identity);
         builder.HasKey(role => role.Id);
-        builder.Property(role => role.Name).HasConversion<string>().HasMaxLength(20);
+        builder.Property(role => role.Name).HasMaxLength(Role.NameMaxLength).IsRequired();
+        builder.Property(role => role.Description).HasMaxLength(Role.DescriptionMaxLength).IsRequired();
         builder.HasIndex(role => role.Name).IsUnique();
         builder.Property<uint>("xmin").IsRowVersion();
 

@@ -13,7 +13,7 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider
 {
     private readonly JsonWebTokenHandler _handler = new();
 
-    public AccessToken CreateAccessToken(User user)
+    public AccessToken CreateAccessToken(User user, RefreshToken session)
     {
         var settings = options.Value;
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
@@ -30,7 +30,8 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider
             [
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.CreateVersion7().ToString()),
-                new Claim(ClaimTypes.Role, user.Role.ToString())
+                new Claim(JwtRegisteredClaimNames.Sid, session.Id.ToString()),
+                .. user.Roles.Select(role => new Claim(ClaimTypes.Role, role.ToString()))
             ]),
             SigningCredentials = new SigningCredentials(CreateSigningKey(settings.Secret), SecurityAlgorithms.HmacSha256)
         };
@@ -50,12 +51,15 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider
     // cannot be brute forced.
     public string HashRefreshToken(string rawToken) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
 
-    public TimeSpan GetRefreshTokenLifetime(UserRole role) => role switch
+    public TimeSpan GetRefreshTokenLifetime(User user)
     {
-        UserRole.Customer => TimeSpan.FromDays(30),
-        UserRole.Partner => TimeSpan.FromDays(7),
-        _ => TimeSpan.FromHours(8)
-    };
+        if (user.IsAdmin)
+        {
+            return TimeSpan.FromHours(8);
+        }
+
+        return user.Has(UserRole.Partner) ? TimeSpan.FromDays(7) : TimeSpan.FromDays(30);
+    }
 
     internal static SymmetricSecurityKey CreateSigningKey(string secret) => new(Encoding.UTF8.GetBytes(secret));
 }

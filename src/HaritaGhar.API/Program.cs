@@ -9,7 +9,7 @@ builder.Services.AddOpenApi();
 // Layers register themselves; the API only composes them and never references EF Core types directly.
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddApi();
+builder.Services.AddApi(builder.Configuration);
 
 var app = builder.Build();
 
@@ -31,12 +31,17 @@ else
     app.UseHttpsRedirection();
 }
 
-app.UseRateLimiter();
+// Before the limiter, so a website can read a 429 like any other answer.
+app.UseCors();
 app.UseAuthentication();
+
+// After authentication, because signed-in users get a limit of their own instead of sharing one per address.
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHealthChecks("/health");
+// Load balancers ask often, and a refused check would take a healthy instance out of rotation.
+app.MapHealthChecks("/health").DisableRateLimiting();
 
 app.Run();
 

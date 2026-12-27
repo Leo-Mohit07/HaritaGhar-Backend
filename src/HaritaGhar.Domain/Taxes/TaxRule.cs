@@ -10,8 +10,8 @@ public sealed class TaxRule : AggregateRoot
     public const int NameMaxLength = 100;
     public const int HsnMaxLength = 10;
 
-    // 28 percent is the highest GST slab, so anything above it is a typo rather than a real rate.
-    public const int MaxRateBasisPoints = 2_800;
+    // 40 percent has been the highest GST slab since September 2025, so anything above it is a typo rather than a real rate.
+    public const int MaxRateBasisPoints = 4_000;
 
     private TaxRule(Guid id, string name, string? hsnOrSacCode, int rateBasisPoints, TaxTreatment treatment, TaxAppliesTo appliesTo, DateTime nowUtc)
         : base(id)

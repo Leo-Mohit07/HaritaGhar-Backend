@@ -1,14 +1,18 @@
 using Microsoft.AspNetCore.Authorization;
 using System.Text.Json.Serialization;
-using System.Threading.RateLimiting;
+using System.Net;
+using FluentValidation;
 using HaritaGhar.Application.Abstractions.Authentication;
 using HaritaGhar.Domain.Users;
 using HaritaGhar.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using HaritaGhar.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text;
 
@@ -16,7 +20,7 @@ namespace HaritaGhar.API.Infrastructure;
 
 internal static class ApiServiceCollectionExtensions
 {
-    public static IServiceCollection AddApi(this IServiceCollection services)
+    public static IServiceCollection AddApi(this IServiceCollection services, IConfiguration configuration)
     {
         services
             .AddControllers()
@@ -29,40 +33,50 @@ internal static class ApiServiceCollectionExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
 
-        services.AddRateLimiter(options =>
-        {
-            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-
-            // Same problem+json shape as every other error, so the app can show one consistent message.
-            options.OnRejected = async (context, cancellationToken) =>
-            {
-                var problemDetails = context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
-                await problemDetails.TryWriteAsync(new ProblemDetailsContext
-                {
-                    HttpContext = context.HttpContext,
-                    ProblemDetails =
-                    {
-                        Status = StatusCodes.Status429TooManyRequests,
-                        Title = "General.TooManyRequests",
-                        Detail = "Too many requests. Please wait a minute and try again.",
-                        Extensions = { ["code"] = "General.TooManyRequests" }
-                    }
-                });
-            };
-            options.AddPolicy(RateLimitPolicies.Otp, context => RateLimitPartition.GetFixedWindowLimiter(
-                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
-        });
-
-        // Behind the gateway or a load balancer the socket address is the proxy, not the user. Only
-        // loopback proxies are trusted by default; add the real proxy addresses here when deploying,
-        // otherwise anyone could spoof their IP with a header.
-        services.Configure<ForwardedHeadersOptions>(options =>
-            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
-
+        services.AddNetworkRules(configuration);
         services.AddJwtAuthentication();
 
         return services;
+    }
+
+    private static void AddNetworkRules(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton<IValidator<NetworkOptions>, NetworkOptionsValidator>();
+        services.AddSingleton<IValidateOptions<NetworkOptions>, FluentValidateOptions<NetworkOptions>>();
+        services.AddOptions<NetworkOptions>().Bind(configuration.GetSection(NetworkOptions.SectionName)).ValidateOnStart();
+
+        services.AddRequestLimits();
+
+        services.AddCors();
+        services.AddOptions<CorsOptions>().Configure<IOptions<NetworkOptions>>((cors, network) => cors.AddDefaultPolicy(policy => policy
+            .WithOrigins(network.Value.AllowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .WithExposedHeaders(CorrelationIdMiddleware.HeaderName, HeaderNames.ContentDisposition)
+            // Saves the browser from asking permission again before every single admin request.
+            .SetPreflightMaxAge(TimeSpan.FromMinutes(10))));
+
+        // Behind the gateway or a load balancer the socket address is the proxy, not the user. The forwarded
+        // header is only believed when it comes from a proxy we named; otherwise anyone could fake their address.
+        services.AddOptions<ForwardedHeadersOptions>().Configure<IOptions<NetworkOptions>>((headers, network) =>
+        {
+            headers.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+            // Follow the whole chain of trusted proxies and stop at the first address that is not one.
+            headers.ForwardLimit = null;
+
+            foreach (var proxy in network.Value.TrustedProxies)
+            {
+                if (IPAddress.TryParse(proxy, out var address))
+                {
+                    headers.KnownProxies.Add(address);
+                }
+                else
+                {
+                    headers.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(proxy));
+                }
+            }
+        });
     }
 
     private static void AddJwtAuthentication(this IServiceCollection services)
@@ -98,6 +112,7 @@ internal static class ApiServiceCollectionExtensions
             .AddPolicy(AuthorizationPolicies.Admin, policy => policy.RequireRole(nameof(UserRole.Admin), nameof(UserRole.SuperAdmin)))
             .AddPolicy(AuthorizationPolicies.SuperAdmin, policy => policy.RequireRole(nameof(UserRole.SuperAdmin)))
             .AddPolicy(AuthorizationPolicies.Customer, policy => policy.RequireRole(nameof(UserRole.Customer)))
-            .AddPolicy(AuthorizationPolicies.Partner, policy => policy.RequireRole(nameof(UserRole.Partner)));
+            .AddPolicy(AuthorizationPolicies.Partner, policy => policy.RequireRole(nameof(UserRole.Partner)))
+            .AddPolicy(AuthorizationPolicies.CustomerOrPartner, policy => policy.RequireRole(nameof(UserRole.Customer), nameof(UserRole.Partner)));
     }
 }

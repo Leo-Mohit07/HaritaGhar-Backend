@@ -1,7 +1,6 @@
 using HaritaGhar.Domain.Authorization;
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Partners;
-using HaritaGhar.Domain.Users;
 
 namespace HaritaGhar.Domain.UnitTests;
 
@@ -10,19 +9,9 @@ public sealed class RbacAndAvailabilityTests
     private static readonly DateTime Now = new(2026, 12, 23, 10, 0, 0, DateTimeKind.Utc);
 
     [Fact]
-    public void SuperAdmin_permissions_cannot_be_revoked()
+    public void Permission_can_be_granted_and_revoked()
     {
-        var role = Role.Create(UserRole.SuperAdmin, Now);
-        role.Grant(Permissions.RolesManage, Now);
-
-        role.Revoke(Permissions.RolesManage).Error.ShouldBe(RoleErrors.SuperAdminIsFixed);
-        role.Has(Permissions.RolesManage).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Admin_permission_can_be_granted_and_revoked()
-    {
-        var role = Role.Create(UserRole.Admin, Now);
+        var role = Role.Create("Support", "Answers questions", Now);
 
         role.Grant(Permissions.TaxManage, Now).IsSuccess.ShouldBeTrue();
         role.Grant(Permissions.TaxManage, Now).Error.ShouldBe(RoleErrors.AlreadyGranted);
@@ -31,10 +20,22 @@ public sealed class RbacAndAvailabilityTests
     }
 
     [Fact]
-    public void Admins_do_not_get_roles_manage_by_default()
+    public void Built_in_roles_keep_their_name_and_cannot_be_deleted()
     {
-        Permissions.DefaultFor(UserRole.Admin).ShouldNotContain(Permissions.RolesManage);
-        Permissions.DefaultFor(UserRole.SuperAdmin).ShouldContain(Permissions.RolesManage);
+        var role = Role.Create("Admin", "Everything", Now, isBuiltIn: true);
+
+        role.Describe("Boss", "Everything").Error.ShouldBe(RoleErrors.BuiltIn);
+        role.EnsureCanBeDeleted().Error.ShouldBe(RoleErrors.BuiltIn);
+        role.Describe("Admin", "New wording").IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void No_built_in_role_starts_with_an_owner_decision_or_an_unknown_permission()
+    {
+        string[] ownerOnly = [Permissions.RolesManage, Permissions.StaffManage, Permissions.AuditRead, Permissions.KycManage, Permissions.CommissionManage];
+        var granted = Permissions.BuiltInRoles.SelectMany(role => role.Permissions).ToArray();
+
+        granted.ShouldAllBe(code => !ownerOnly.Contains(code) && Permissions.All.Any(permission => permission.Code == code));
     }
 
     [Fact]

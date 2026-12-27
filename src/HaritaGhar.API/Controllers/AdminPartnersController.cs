@@ -28,6 +28,23 @@ public sealed class AdminPartnersController(ISender sender) : ApiControllerBase(
     public async Task<IActionResult> Get(Guid partnerId, CancellationToken cancellationToken) =>
         FromResult(await Sender.Send(new GetPartnerQuery(partnerId), cancellationToken));
 
+    // Always a download, never shown inside the page, because the file comes from a stranger.
+    [HasPermission(Permissions.PartnersKyc)]
+    [HttpGet("{partnerId:guid}/documents/{documentId:guid}/file")]
+    [Produces("image/jpeg", "image/png", "application/pdf")]
+    public async Task<IActionResult> DownloadDocument(Guid partnerId, Guid documentId, CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(new GetPartnerDocumentFileQuery(partnerId, documentId), cancellationToken);
+        if (result.IsFailure)
+        {
+            return Problem(result.Error);
+        }
+
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
+    }
+
     [HasPermission(Permissions.PartnersReview)]
     [HttpPost("{partnerId:guid}/documents/{documentId:guid}/review")]
     public async Task<IActionResult> ReviewDocument(Guid partnerId, Guid documentId, ReviewPartnerDocumentRequest request, CancellationToken cancellationToken) =>

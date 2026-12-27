@@ -2,13 +2,14 @@ using FluentValidation;
 using HaritaGhar.Application.Abstractions.Authentication;
 using HaritaGhar.Application.Abstractions.Messaging;
 using HaritaGhar.Application.Abstractions.Persistence;
+using HaritaGhar.Application.Auditing;
 using HaritaGhar.Application.Users.Common;
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Users;
 
 namespace HaritaGhar.Application.Users.AdminLogin;
 
-public sealed record AdminLoginCommand(string Email, string Password, string DeviceFingerprint, string IpAddress) : ICommand<AuthTokenResponse>;
+public sealed record AdminLoginCommand(string Email, string Password, string? Code, string DeviceFingerprint, string IpAddress) : ICommand<AuthTokenResponse>;
 
 internal sealed class AdminLoginCommandValidator : AbstractValidator<AdminLoginCommand>
 {
@@ -16,46 +17,44 @@ internal sealed class AdminLoginCommandValidator : AbstractValidator<AdminLoginC
     {
         RuleFor(command => command.Email).NotEmpty().EmailAddress().MaximumLength(Email.MaxLength);
         RuleFor(command => command.Password).NotEmpty().MaximumLength(128);
+        RuleFor(command => command.Code).MaximumLength(20);
         RuleFor(command => command.DeviceFingerprint).ValidDeviceFingerprint();
     }
 }
 
 internal sealed class AdminLoginCommandHandler(
-    IUserRepository userRepository,
-    IPasswordHasher passwordHasher,
+    StaffCredentialChecker credentialChecker,
     ITokenService tokenService,
+    StaffActivity activity,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
     : ICommandHandler<AdminLoginCommand, AuthTokenResponse>
 {
     public async Task<Result<AuthTokenResponse>> Handle(AdminLoginCommand command, CancellationToken cancellationToken)
     {
-        var email = Email.Create(command.Email);
-        if (email.IsFailure)
+        var check = await credentialChecker.CheckPasswordAsync(command.Email, command.Password, cancellationToken);
+        if (check.IsFailure)
         {
-            return UserErrors.InvalidCredentials;
+            return check.Error;
         }
 
-        var user = await userRepository.GetByEmailAsync(email.Value, cancellationToken);
-
-        // The same error for "no such admin", "wrong password" and "not an admin" so the endpoint does
-        // not reveal which admin email addresses exist.
-        if (user is null || !user.IsAdmin || user.PasswordHash is null || !passwordHasher.Verify(command.Password, user.PasswordHash))
+        var user = check.Value;
+        if (user.TemporaryPasswordExpiresAtUtc is not null)
         {
-            return UserErrors.InvalidCredentials;
+            return UserErrors.PasswordChangeRequired;
         }
 
-        var canSignIn = user.EnsureCanSignIn();
-        if (canSignIn.IsFailure)
+        var code = await credentialChecker.CheckCodeAsync(user, command.Code, cancellationToken);
+        if (code.IsFailure)
         {
-            return canSignIn.Error;
+            return code.Error;
         }
 
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
         var refreshToken = tokenService.GenerateRefreshToken();
         var session = user.StartSession(
             refreshToken.TokenHash,
-            tokenService.GetRefreshTokenLifetime(user.Role),
+            tokenService.GetRefreshTokenLifetime(user),
             command.DeviceFingerprint,
             DevicePlatform.Web,
             pushToken: null,
@@ -63,10 +62,11 @@ internal sealed class AdminLoginCommandHandler(
             command.IpAddress,
             nowUtc);
 
+        activity.Record(user, "SignIn", command.IpAddress);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var accessToken = tokenService.CreateAccessToken(user);
+        var accessToken = tokenService.CreateAccessToken(user, session);
         return new AuthTokenResponse(
-            accessToken.Token, accessToken.ExpiresAtUtc, refreshToken.RawToken, session.ExpiresAtUtc, user.Id, user.Role.ToString(), IsNewUser: false);
+            accessToken.Token, accessToken.ExpiresAtUtc, refreshToken.RawToken, session.ExpiresAtUtc, user.Id, [.. user.Roles.Select(role => role.ToString())], IsNewUser: false);
     }
 }

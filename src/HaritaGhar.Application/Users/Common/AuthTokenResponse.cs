@@ -6,5 +6,5 @@ public sealed record AuthTokenResponse(
     string RefreshToken,
     DateTime RefreshTokenExpiresAtUtc,
     Guid UserId,
-    string Role,
+    IReadOnlyList<string> Roles,
     bool IsNewUser);

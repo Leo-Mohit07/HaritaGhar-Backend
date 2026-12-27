@@ -14,6 +14,9 @@ public interface IUserRepository
 
     Task<bool> AnyAdminExistsAsync(CancellationToken cancellationToken = default);
 
+    // One atomic update rather than load, count and save, so guesses sent in parallel are all counted.
+    Task RecordFailedSignInAsync(Guid userId, DateTime nowUtc, CancellationToken cancellationToken = default);
+
     void Add(User user);
 }
 

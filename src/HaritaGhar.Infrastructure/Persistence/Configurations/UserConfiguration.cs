@@ -1,3 +1,4 @@
+using HaritaGhar.Domain.Authorization;
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -9,14 +10,24 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 {
     public void Configure(EntityTypeBuilder<User> builder)
     {
-        builder.ToTable("users", Schemas.Identity);
+        // The database repeats the rule that staff and marketplace roles never mix, because breaking it would let
+        // a phone code open an admin account.
+        builder.ToTable("users", Schemas.Identity, table => table.HasCheckConstraint(
+            "ck_users_roles",
+            "cardinality(roles) > 0 AND (roles <@ ARRAY['Customer','Partner']::text[] OR (cardinality(roles) = 1 AND roles <@ ARRAY['Admin','SuperAdmin']::text[]))"));
         builder.HasKey(user => user.Id);
 
         builder.Property(user => user.PhoneNumber).HasConversion(ValueConverters.PhoneNumber!).HasMaxLength(PhoneNumber.MaxLength);
         builder.Property(user => user.Email).HasConversion(ValueConverters.Email!).HasMaxLength(Email.MaxLength);
         builder.Property(user => user.PasswordHash).HasMaxLength(100);
-        builder.Property(user => user.Role).HasConversion<string>().HasMaxLength(20);
+        builder.PrimitiveCollection(user => user.Roles).HasColumnType("text[]").ElementType(role => role.HasConversion<string>());
         builder.Property(user => user.Status).HasConversion<string>().HasMaxLength(30);
+
+        builder.Property(user => user.StaffName).HasMaxLength(User.StaffNameMaxLength);
+        builder.Property(user => user.ProtectedTotpSecret).HasMaxLength(200);
+
+        // Same module, so a real foreign key: a role cannot disappear while someone still has it.
+        builder.HasOne<Role>().WithMany().HasForeignKey(user => user.StaffRoleId).OnDelete(DeleteBehavior.Restrict);
 
         // Partial unique indexes because admins have no phone and customers have no email; a plain unique
         // index would treat every NULL as a duplicate on some databases and is unclear on intent.
@@ -34,6 +45,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Navigation(user => user.Devices).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.Ignore(user => user.IsAdmin);
+        builder.Ignore(user => user.IsSuperAdmin);
     }
 }
 

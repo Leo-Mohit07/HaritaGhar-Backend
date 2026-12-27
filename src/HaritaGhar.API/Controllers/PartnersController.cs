@@ -12,11 +12,6 @@ namespace HaritaGhar.API.Controllers;
 [Authorize(Policy = AuthorizationPolicies.Partner)]
 public sealed class PartnersController(ISender sender) : ApiControllerBase(sender)
 {
-    [HttpPost]
-    [ProducesResponseType<PartnerProfileResponse>(StatusCodes.Status201Created)]
-    public async Task<IActionResult> Register(RegisterPartnerRequest request, CancellationToken cancellationToken) =>
-        Created(await Sender.Send(new RegisterPartnerCommand(request.FullName, ToCapabilities(request.Capabilities)), cancellationToken), "/api/v1/partners/me");
-
     [HttpGet]
     [ProducesResponseType<PartnerProfileResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken) =>
@@ -39,11 +34,22 @@ public sealed class PartnersController(ISender sender) : ApiControllerBase(sende
                 request.CityId),
             cancellationToken));
 
+    // The extra room is for the form around the file; the handler checks the exact size of the file itself.
     [HttpPost("documents")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(PartnerDocument.MaxFileBytes + 64 * 1024)]
     [ProducesResponseType<PartnerDocumentResponse>(StatusCodes.Status201Created)]
-    public async Task<IActionResult> SubmitDocument(SubmitPartnerDocumentRequest request, CancellationToken cancellationToken) =>
-        Created(await Sender.Send(new SubmitPartnerDocumentCommand(ParseEnum<DocumentType>(request.DocumentType), request.FileUrl), cancellationToken),
+    public async Task<IActionResult> SubmitDocument([FromForm] string? documentType, IFormFile? file, CancellationToken cancellationToken)
+    {
+        using var content = new MemoryStream();
+        if (file is not null)
+        {
+            await file.CopyToAsync(content, cancellationToken);
+        }
+
+        return Created(await Sender.Send(new SubmitPartnerDocumentCommand(ParseEnum<DocumentType>(documentType), content.ToArray()), cancellationToken),
             "/api/v1/partners/me");
+    }
 
     [HttpPut("availability")]
     [ProducesResponseType<PartnerProfileResponse>(StatusCodes.Status200OK)]
@@ -85,4 +91,17 @@ public sealed class PartnersController(ISender sender) : ApiControllerBase(sende
 
         return result;
     }
+}
+
+// Separate from the rest because the caller may not have the Partner role yet: creating this profile is how an
+// account starts selling. The new role is in the access token after the next refresh.
+[Route("api/v1/partners/me")]
+[Tags("Partners")]
+[Authorize(Policy = AuthorizationPolicies.CustomerOrPartner)]
+public sealed class PartnerRegistrationController(ISender sender) : ApiControllerBase(sender)
+{
+    [HttpPost]
+    [ProducesResponseType<PartnerProfileResponse>(StatusCodes.Status201Created)]
+    public async Task<IActionResult> Register(RegisterPartnerRequest request, CancellationToken cancellationToken) =>
+        Created(await Sender.Send(new RegisterPartnerCommand(request.FullName, PartnersController.ToCapabilities(request.Capabilities)), cancellationToken), "/api/v1/partners/me");
 }

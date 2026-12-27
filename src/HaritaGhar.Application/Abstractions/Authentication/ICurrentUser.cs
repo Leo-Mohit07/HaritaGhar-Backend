@@ -1,5 +1,3 @@
-using HaritaGhar.Domain.Users;
-
 namespace HaritaGhar.Application.Abstractions.Authentication;
 
 // Who is calling, as established by the validated access token. Handlers take this instead of a user
@@ -12,5 +10,12 @@ public interface ICurrentUser
     // that branch means a wiring mistake rather than a client error.
     Guid UserId { get; }
 
-    UserRole Role { get; }
+    // Whether this is an Admin or SuperAdmin. What they may do is decided by IStaffAccessProvider.
+    bool IsStaff { get; }
+
+    // The refresh token that came with this access token, which tells us the device. Null for older tokens.
+    Guid? SessionId { get; }
+
+    // Null outside a request. Recorded in the audit log.
+    string? IpAddress { get; }
 }

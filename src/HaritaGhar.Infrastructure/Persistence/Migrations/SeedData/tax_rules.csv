@@ -1,0 +1,27 @@
+name,hsn_or_sac_code,rate_basis_points,treatment,applies_to
+Live plants and saplings,0602,0,Inclusive,Goods
+"Bulbs, tubers and roots",0601,0,Inclusive,Goods
+Cut flowers,0603,0,Inclusive,Goods
+"Cut foliage, branches and grasses",0604,0,Inclusive,Goods
+Seeds for sowing,1209,0,Inclusive,Goods
+Organic manure (sold loose),3101,0,Inclusive,Goods
+Organic manure (packed and labelled),3101,500,Inclusive,Goods
+Nitrogen fertiliser,3102,500,Inclusive,Goods
+Phosphate fertiliser,3103,500,Inclusive,Goods
+Mixed and other fertiliser,3105,500,Inclusive,Goods
+Bio-pesticides (notified list only),3808,500,Inclusive,Goods
+Chemical pesticides and weedicides,3808,1800,Inclusive,Goods
+"Hand tools for farm and garden",8201,0,Inclusive,Goods
+Earthen pots,6912,0,Inclusive,Goods
+Plastic pots and seedling trays,3926,1800,Inclusive,Goods
+"Sprayers, sprinklers and drip irrigation",8424,500,Inclusive,Goods
+Soil preparation machinery,8432,500,Inclusive,Goods
+"Harvesting, threshing and mowing machinery",8433,500,Inclusive,Goods
+Other farm and garden machinery,8436,500,Inclusive,Goods
+Tractors,8701,500,Inclusive,Goods
+Farm labour supply,9986,0,Exclusive,Service
+"Farm work (cultivation, harvesting, plant protection)",9986,0,Exclusive,Service
+Farm machinery rental,9986,0,Exclusive,Rental
+Vacant farm land lease,9986,0,Exclusive,Rental
+Garden care visit,998597,1800,Exclusive,Service
+Garden maintenance contract (AMC),998597,1800,Exclusive,Contract

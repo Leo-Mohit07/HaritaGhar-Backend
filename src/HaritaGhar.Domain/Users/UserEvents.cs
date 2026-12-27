@@ -4,6 +4,9 @@ namespace HaritaGhar.Domain.Users;
 
 public sealed record UserRegisteredDomainEvent(Guid UserId, UserRole Role) : DomainEvent;
 
+// An existing account started buying or selling as well.
+public sealed record UserRoleAddedDomainEvent(Guid UserId, UserRole Role) : DomainEvent;
+
 public sealed record UserSuspendedDomainEvent(Guid UserId, string Reason, Guid SuspendedBy) : DomainEvent;
 
 public sealed record AllSessionsRevokedDomainEvent(Guid UserId, string Reason) : DomainEvent;

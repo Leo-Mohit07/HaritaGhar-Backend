@@ -1,8 +1,8 @@
 namespace HaritaGhar.Domain.Users;
 
-// A single role per account keeps authorization simple for the first release. Partner covers every
-// supply-side actor (nurseries, gardeners, equipment owners, farm workers); what kind of partner
-// someone is lives on the Partner profile, not on the login.
+// One phone number is one account, and it can be Customer and Partner at once: a farmer who sells saplings
+// also buys them. Staff accounts hold exactly one role. Partner covers every supply-side actor (nurseries,
+// gardeners, equipment owners, farm workers); which kind someone is lives on the Partner profile.
 public enum UserRole
 {
     Customer = 1,

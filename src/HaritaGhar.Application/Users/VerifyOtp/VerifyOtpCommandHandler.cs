@@ -62,7 +62,7 @@ internal sealed class VerifyOtpCommandHandler(
         var refreshToken = tokenService.GenerateRefreshToken();
         var session = user.StartSession(
             refreshToken.TokenHash,
-            tokenService.GetRefreshTokenLifetime(user.Role),
+            tokenService.GetRefreshTokenLifetime(user),
             command.DeviceFingerprint,
             command.Platform,
             command.PushToken,
@@ -74,7 +74,7 @@ internal sealed class VerifyOtpCommandHandler(
         // crash in between cannot leave a consumed code without a usable session.
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var accessToken = tokenService.CreateAccessToken(user);
+        var accessToken = tokenService.CreateAccessToken(user, session);
 
         return new AuthTokenResponse(
             accessToken.Token,
@@ -82,7 +82,7 @@ internal sealed class VerifyOtpCommandHandler(
             refreshToken.RawToken,
             session.ExpiresAtUtc,
             user.Id,
-            user.Role.ToString(),
+            [.. user.Roles.Select(role => role.ToString())],
             isNewUser);
     }
 }

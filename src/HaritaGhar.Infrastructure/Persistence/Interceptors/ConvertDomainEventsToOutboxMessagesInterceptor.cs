@@ -1,4 +1,3 @@
-using System.Text.Json;
 using HaritaGhar.Domain.Common;
 using HaritaGhar.Infrastructure.Persistence.Outbox;
 using Microsoft.EntityFrameworkCore;
@@ -10,8 +9,6 @@ namespace HaritaGhar.Infrastructure.Persistence.Interceptors;
 // each handler, guarantees that no code path can save an aggregate and forget to record its events.
 internal sealed class ConvertDomainEventsToOutboxMessagesInterceptor : SaveChangesInterceptor
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
-
     public override InterceptionResult<int> SavingChanges(
         DbContextEventData eventData,
         InterceptionResult<int> result)
@@ -50,14 +47,7 @@ internal sealed class ConvertDomainEventsToOutboxMessagesInterceptor : SaveChang
                 entity.ClearDomainEvents();
                 return events;
             })
-            .Select(domainEvent => new OutboxMessage
-            {
-                Id = domainEvent.EventId,
-                Type = domainEvent.GetType().AssemblyQualifiedName!,
-                // Serialize with the runtime type, otherwise only the IDomainEvent members would be written.
-                Content = JsonSerializer.Serialize(domainEvent, domainEvent.GetType(), SerializerOptions),
-                OccurredOnUtc = domainEvent.OccurredOnUtc
-            })
+            .Select(OutboxEventSerializer.ToOutboxMessage)
             .ToList();
 
         if (outboxMessages.Count > 0)

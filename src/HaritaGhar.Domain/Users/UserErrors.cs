@@ -21,7 +21,29 @@ public static class UserErrors
     public static readonly Error OtpDeliveryFailed =
         Error.Failure("Auth.OtpDeliveryFailed", "We could not send the OTP right now. Please try again.");
 
-    public static readonly Error InvalidCredentials = Error.Unauthorized("Auth.InvalidCredentials", "Email or password is incorrect.");
+    public static readonly Error InvalidCredentials =
+        Error.Unauthorized("Auth.InvalidCredentials", "Email, password or code is incorrect, or there were too many attempts. Wait 15 minutes if you are sure they are right.");
+
+    public static readonly Error PasswordChangeRequired =
+        Error.Forbidden("Auth.PasswordChangeRequired", "This is a temporary password. Choose your own password first.");
+
+    public static readonly Error TemporaryPasswordExpired =
+        Error.Forbidden("Auth.TemporaryPasswordExpired", "This temporary password has expired. Ask for a new one.");
+
+    public static readonly Error SamePassword = Error.Validation("Auth.SamePassword", "Choose a password you are not using now.");
+
+    public static readonly Error MfaSetupRequired =
+        Error.Forbidden("Auth.MfaSetupRequired", "Set up an authenticator app first, then sign in with its code.");
+
+    public static readonly Error MfaCodeRequired =
+        Error.Unauthorized("Auth.MfaCodeRequired", "Enter the code from your authenticator app, or a recovery code.");
+
+    public static readonly Error MfaAlreadyEnabled =
+        Error.Conflict("Auth.MfaAlreadyEnabled", "An authenticator app is already set up. If you lost it, use a recovery code or ask a SuperAdmin to reset it.");
+
+    public static readonly Error NotStaff = Error.NotFound("Auth.StaffNotFound", "Staff member not found.");
+
+    public static readonly Error CannotManageSelf = Error.Conflict("Auth.CannotManageSelf", "You cannot do this to your own account.");
 
     public static readonly Error AccountSuspended =
         Error.Forbidden("Auth.AccountSuspended", "Your account has been suspended. Please contact support.");
@@ -32,6 +54,9 @@ public static class UserErrors
 
     public static readonly Error RoleNotAllowedForPhoneSignUp =
         Error.Validation("Auth.InvalidRole", "Only Customer or Partner accounts can sign up with a phone number.");
+
+    public static readonly Error StaffCannotTrade =
+        Error.Forbidden("Auth.StaffCannotTrade", "Staff accounts cannot buy or sell. Sign in with a phone number instead.");
 
     public static readonly Error RefreshTokenInvalid = Error.Unauthorized("Auth.RefreshTokenInvalid", "Invalid refresh token.");
 

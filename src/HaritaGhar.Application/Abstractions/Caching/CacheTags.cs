@@ -5,6 +5,7 @@ namespace HaritaGhar.Application.Abstractions.Caching;
 public static class CacheTags
 {
     public const string Locations = "locations";
-    public const string Permissions = "permissions";
+    public const string MasterData = "master-data";
+    public const string StaffAccess = "staff-access";
     public const string TaxRules = "tax-rules";
 }
