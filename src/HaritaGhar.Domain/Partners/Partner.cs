@@ -82,6 +82,18 @@ public sealed class Partner : AggregateRoot
             .OrderByDescending(d => d.SubmittedAtUtc)
             .FirstOrDefault()?.Status == DocumentStatus.Approved);
 
+    // What customers see: the nursery's name when there is one, otherwise the person's.
+    public string DisplayName => string.IsNullOrWhiteSpace(BusinessName) ? FullName : BusinessName;
+
+    // City decides the GST split, location and radius decide who can order, so plants cannot be sold
+    // until all three are known.
+    private bool HasDeliveryArea => BaseLocation is not null && ServiceRadiusKm is not null && CityId is not null;
+
+    // PlantQueries.OpenSellers repeats this rule in SQL for browsing; change both together. Whether the
+    // login behind the partner is suspended lives in the Users module and is checked by PlaceOrder.
+    public bool IsTakingPlantOrders =>
+        Status == PartnerStatus.Active && IsAcceptingWork && Capabilities.HasFlag(PartnerCapabilities.PlantSeller) && HasDeliveryArea;
+
     public static Result<Partner> Register(Guid userId, PhoneNumber phoneNumber, string fullName, PartnerCapabilities capabilities, DateTime nowUtc)
     {
         if (capabilities == PartnerCapabilities.None)
@@ -202,6 +214,38 @@ public sealed class Partner : AggregateRoot
         RaiseDomainEvent(new PartnerActivatedDomainEvent(Id, activatedBy));
         return Result.Success();
     }
+
+    // Drafting is open to unverified sellers so they can prepare their shop while KYC is under review.
+    public Result EnsureCanListPlants()
+    {
+        if (Status == PartnerStatus.Suspended)
+        {
+            return PartnerErrors.Suspended;
+        }
+
+        return Capabilities.HasFlag(PartnerCapabilities.PlantSeller) ? Result.Success() : PartnerErrors.NotPlantSeller;
+    }
+
+    public Result EnsureCanPublishPlants()
+    {
+        var canList = EnsureCanListPlants();
+        if (canList.IsFailure)
+        {
+            return canList;
+        }
+
+        if (Status != PartnerStatus.Active)
+        {
+            return PartnerErrors.NotVerified;
+        }
+
+        return HasDeliveryArea ? Result.Success() : PartnerErrors.DeliveryAreaMissing;
+    }
+
+    public bool DeliversTo(GeoCoordinate destination) =>
+        BaseLocation is not null
+        && ServiceRadiusKm is not null
+        && BaseLocation.DistanceInKilometresTo(destination) <= (double)ServiceRadiusKm.Value;
 
     // Replaces the whole weekly timetable in one go, which is how the app edits it, and keeps it sorted
     // so responses are stable.
