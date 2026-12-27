@@ -138,7 +138,7 @@ Domain events raised by entities are written to the `outbox_messages` table in t
 - **Delivery is at least once.** A crash between the confirmation and the commit sends a message again. The broker `MessageId` is the event's `EventId`, so consumers must use it to ignore repeats.
 - **Order is not guaranteed.** Retries and several API instances can reorder events, so consumers should compare `OccurredOnUtc` where it matters.
 - **A message that fails is retried forever**, with a pause that grows to `Outbox:MaxRetryDelaySeconds`. Find these rows with `SELECT id, type, retry_count, error FROM outbox_messages WHERE processed_on_utc IS NULL AND error IS NOT NULL`.
-- **Events without a subscriber are dropped by RabbitMQ.** It only keeps a message for queues that already exist, so a new consumer does not see events published before it was first deployed.
+- **Events without a subscriber are dropped by RabbitMQ.** It only keeps a message for queues that already exist, so a new consumer does not see events published before it was first deployed. On a server, leave `RabbitMq:Host` empty until the first consumer is deployed; events then wait in the outbox and are all published once it is set.
 
 Settings are under `RabbitMq` (`Host`, `Port`, `VirtualHost`, `Username`, `Password`, `UseTls`) and `Outbox`. With `RabbitMq:Host` empty the API runs normally, logs a warning and leaves events in the outbox.
 
