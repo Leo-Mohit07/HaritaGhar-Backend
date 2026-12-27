@@ -66,6 +66,13 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_refunds", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_refunds_payments_payment_id",
+                        column: x => x.payment_id,
+                        principalSchema: "payments",
+                        principalTable: "payments",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateIndex(
@@ -103,6 +110,12 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
                 column: "order_id");
 
             migrationBuilder.CreateIndex(
+                name: "ix_refunds_payment_id",
+                schema: "payments",
+                table: "refunds",
+                column: "payment_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_refunds_provider_payment_id",
                 schema: "payments",
                 table: "refunds",
@@ -120,11 +133,11 @@ namespace HaritaGhar.Infrastructure.Persistence.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "payments",
+                name: "refunds",
                 schema: "payments");
 
             migrationBuilder.DropTable(
-                name: "refunds",
+                name: "payments",
                 schema: "payments");
         }
     }
